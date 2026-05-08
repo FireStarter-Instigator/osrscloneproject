@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #111; overflow: hidden; color: #fff; font-family: monospace; }
+  #hud  { position: fixed; bottom: 12px; left: 12px; color: #ffff00; font-size: 13px; text-shadow: 1px 1px 0 #000; pointer-events: none; z-index: 10; white-space: pre; }
+  #hint { position: fixed; top: 12px;    left: 12px; color: #ccc;    font-size: 11px; text-shadow: 1px 1px 0 #000; pointer-events: none; z-index: 10; }
+  #controls { position: fixed; top: 12px; right: 12px; z-index: 20; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 4px; }
+  .btn { background: #444; color: #fff; border: 1px solid #666; padding: 5px 10px; cursor: pointer; font-family: monospace; font-size: 12px; margin: 2px; }
+  .btn:hover { background: #666; }
+  .active { background: #00aa00; border-color: #00ff00; }
+</style>
+</head>
+<body>
+<div id="hud">Initializing...</div>
+<div id="hint">Click to move | Actual OSRS Walk Animation!</div>
+<div id="controls">
+  <button id="debugToggle" class="btn">Debug: OFF</button>
+  <button id="playToggle" class="btn active">PAUSE</button>
+  <div style="margin-top:5px; font-size:10px; color:#aaa;">Speed: <input type="range" id="speed" min="0" max="50" value="15" style="vertical-align:middle;"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/js/loaders/GLTFLoader.js"></script>
+
+<script>
+function init() {
+  const hud = document.getElementById('hud');
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, failIfMajorPerformanceCaveat: false });
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+  } catch (e) {
+    document.body.innerHTML = "<div style='padding:20px;'><h2>WebGL Error</h2><p>Browser failed to start 3D. Try Chrome/Safari on your laptop or phone.</p></div>";
+    return;
+  }
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x7ec8e3);
+  scene.fog = new THREE.Fog(0x7ec8e3, 35, 90);
+
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+  scene.add(new THREE.AmbientLight(0xffffff, 1.0));
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(1000, 1000).rotateX(-Math.PI/2),
+    new THREE.MeshLambertMaterial({ color: 0x4a7a26 })
+  );
+  scene.add(ground);
+
+  const playerPivot = new THREE.Group();
+  const playerModel = new THREE.Group();
+  playerPivot.add(playerModel);
+  scene.add(playerPivot);
+
+  const morphMeshes = [];
+  let status = "Loading Model...";
+  let isDebug = false;
+  let isPlaying = true;
+  let animSpeed = 0.15;
+
+  document.getElementById('debugToggle').onclick = (e) => {
+    isDebug = !isDebug;
+    e.target.innerText = "Debug: " + (isDebug ? "ON" : "OFF");
+    e.target.classList.toggle('active', isDebug);
+    updateMaterials();
+  };
+  document.getElementById('playToggle').onclick = (e) => {
+    isPlaying = !isPlaying;
+    e.target.innerText = isPlaying ? "PAUSE" : "PLAY";
+    e.target.classList.toggle('active', isPlaying);
+  };
+  document.getElementById('speed').oninput = (e) => {
+    animSpeed = e.target.value / 100;
+  };
+
+  function updateMaterials() {
+    morphMeshes.forEach(mesh => {
+      if (isDebug) {
+        // Shaders that color by vertex delta (movement)
+        // We simulate it by looking at morph target influences
+        mesh.material = new THREE.MeshBasicMaterial({ 
+          color: 0xffffff,
+          vertexColors: true,
+          wireframe: true,
+          morphTargets: true
+        });
+      } else {
+        mesh.material = new THREE.MeshBasicMaterial({ 
+          vertexColors: true, 
+          side: THREE.DoubleSide,
+          morphTargets: true 
+        });
+      }
+    });
+  }
+
+  if (typeof THREE.GLTFLoader !== 'undefined') {
+    new THREE.GLTFLoader().load('player_walk.gltf?v=' + Date.now(), (gltf) => {
+      const model = gltf.scene;
+      const bbox = new THREE.Box3().setFromObject(model);
+      const center = bbox.getCenter(new THREE.Vector3());
+      model.position.set(-center.x, -bbox.min.y, -center.z);
+      playerModel.rotation.y = Math.PI;
+      model.traverse(child => {
+        if (child.isMesh) {
+          child.frustumCulled = false; // PREVENT DISAPPEARING
+          // Explicitly enable morph targets on material
+          child.material = new THREE.MeshBasicMaterial({ 
+            vertexColors: true, 
+            side: THREE.DoubleSide,
+            morphTargets: true 
+          });
+
+          if (child.morphTargetInfluences) {
+              morphMeshes.push(child);
+              console.log("Mesh with morph targets found:", child.name, "Frames:", child.morphTargetInfluences.length);
+              // Log the first few deltas if possible (accessors are hard to reach here)
+          }
+        }
+      });
+      
+      playerModel.add(model);
+      status = "Animation Loaded (" + morphMeshes.length + " meshes, " + (morphMeshes[0]?.morphTargetInfluences.length || 0) + " frames)";
+    }, undefined, (err) => {
+      status = "Model Error: " + err.message;
+      console.error(err);
+    });
+  }
+
+  const playerPos = new THREE.Vector3();
+  const targetPos = new THREE.Vector3();
+  let isMoving = false;
+  let animTime = 0;
+  let debugFrames = "";
+
+  function moveTo(x, y) {
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+    raycaster.setFromCamera(mouse, camera);
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const intersect = new THREE.Vector3();
+    if (raycaster.ray.intersectPlane(plane, intersect)) {
+      targetPos.copy(intersect);
+      isMoving = true;
+    }
+  }
+
+  window.addEventListener('mousedown', e => { 
+    if(e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT') return;
+    if(e.button === 0) moveTo(e.clientX, e.clientY); 
+  });
+  
+  let camAngle = Math.PI * 0.75, camPitch = 0.6, camDist = 18;
+  let isDragging = false, lastMouseX = 0, lastMouseY = 0;
+  window.addEventListener('wheel', e => { camDist = Math.max(1, Math.min(100, camDist + e.deltaY * 0.02)); }, { passive: true });
+  window.addEventListener('mousedown', e => { 
+    if(e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT') return;
+    if(e.button === 2) { isDragging = true; lastMouseX = e.clientX; lastMouseY = e.clientY; }
+  });
+  window.addEventListener('mousemove', e => {
+    if (isDragging) {
+      camAngle -= (e.clientX - lastMouseX) * 0.01;
+      camPitch = Math.max(0.1, Math.min(1.4, camPitch - (e.clientY - lastMouseY) * 0.01));
+      lastMouseX = e.clientX; lastMouseY = e.clientY;
+    }
+  });
+  window.addEventListener('mouseup', e => { if(e.button === 2) isDragging = false; });
+  window.addEventListener('contextmenu', e => e.preventDefault());
+
+  function animate() {
+    requestAnimationFrame(animate);
+    
+    if (isMoving) {
+      const dir = new THREE.Vector3().subVectors(targetPos, playerPos);
+      if (dir.length() > 0.1) {
+        playerPivot.rotation.y = Math.atan2(dir.x, dir.z);
+        playerPos.addScaledVector(dir.normalize(), 0.15);
+        playerPivot.position.copy(playerPos);
+        
+        if (isPlaying) animTime += animSpeed;
+        
+        if (morphMeshes.length > 0) {
+            const frameCount = morphMeshes[0].morphTargetInfluences.length;
+            const currentFrame = Math.floor(animTime) % frameCount;
+            const nextFrame = (currentFrame + 1) % frameCount;
+            const t = animTime % 1.0;
+            
+            morphMeshes.forEach(mesh => {
+                for (let i = 0; i < frameCount; i++) {
+                    mesh.morphTargetInfluences[i] = 0;
+                }
+                mesh.morphTargetInfluences[currentFrame] = 1 - t;
+                mesh.morphTargetInfluences[nextFrame] = t;
+            });
+            debugFrames = `Frame: ${currentFrame} -> ${nextFrame} (${t.toFixed(2)})`;
+        }
+      } else {
+        isMoving = false;
+        morphMeshes.forEach(mesh => {
+            for (let i = 0; i < mesh.morphTargetInfluences.length; i++) 
+                mesh.morphTargetInfluences[i] = 0;
+        });
+        debugFrames = "Idle";
+      }
+    } else {
+        debugFrames = "Stationary";
+    }
+
+    const tx = playerPos.x + Math.sin(camAngle) * Math.cos(camPitch) * camDist;
+    const ty = playerPos.y + Math.sin(camPitch) * camDist;
+    const tz = playerPos.z + Math.cos(camAngle) * Math.cos(camPitch) * camDist;
+    camera.position.set(tx, ty, tz);
+    camera.lookAt(playerPos.x, playerPos.y + 1, playerPos.z);
+    
+    hud.innerText = `${status}\nMoving: ${isMoving}\n${debugFrames}\nTile: (${Math.round(playerPos.x)}, ${Math.round(playerPos.z)})`;
+    renderer.render(scene, camera);
+  }
+  animate();
+}
+window.onload = init;
+</script>
+</body>
+</html>
