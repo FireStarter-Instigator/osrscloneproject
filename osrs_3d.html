@@ -19,6 +19,7 @@
 <div id="controls">
   <button id="debugToggle" class="btn">Debug: OFF</button>
   <button id="playToggle" class="btn active">PAUSE</button>
+  <button id="btnPlayWalk" class="btn" style="background:#4CAF50;">Play Walk (In Place)</button>
   <div style="margin-top:5px; font-size:10px; color:#aaa;">Speed: <input type="range" id="speed" min="0" max="50" value="15" style="vertical-align:middle;"></div>
 </div>
 
@@ -135,8 +136,15 @@ function init() {
   const playerPos = new THREE.Vector3();
   const targetPos = new THREE.Vector3();
   let isMoving = false;
+  let forceWalk = false;
   let animTime = 0;
   let debugFrames = "";
+
+  document.getElementById('btnPlayWalk').onclick = function() {
+    forceWalk = !forceWalk;
+    this.style.background = forceWalk ? "#f44336" : "#4CAF50";
+    this.innerText = forceWalk ? "Stop Walk" : "Play Walk (In Place)";
+  };
 
   function moveTo(x, y) {
     const raycaster = new THREE.Raycaster();
@@ -147,6 +155,9 @@ function init() {
     if (raycaster.ray.intersectPlane(plane, intersect)) {
       targetPos.copy(intersect);
       isMoving = true;
+      forceWalk = false; // Disable force walk if we are actually moving
+      document.getElementById('btnPlayWalk').style.background = "#4CAF50";
+      document.getElementById('btnPlayWalk').innerText = "Play Walk (In Place)";
     }
   }
 
@@ -175,13 +186,21 @@ function init() {
   function animate() {
     requestAnimationFrame(animate);
     
+    let isActuallyMoving = false;
+    
     if (isMoving) {
       const dir = new THREE.Vector3().subVectors(targetPos, playerPos);
       if (dir.length() > 0.1) {
         playerPivot.rotation.y = Math.atan2(dir.x, dir.z);
         playerPos.addScaledVector(dir.normalize(), 0.15);
         playerPivot.position.copy(playerPos);
-        
+        isActuallyMoving = true;
+      } else {
+        isMoving = false;
+      }
+    }
+
+    if (isActuallyMoving || forceWalk) {
         if (isPlaying) animTime += animSpeed;
         
         if (morphMeshes.length > 0) {
@@ -199,16 +218,12 @@ function init() {
             });
             debugFrames = `Frame: ${currentFrame} -> ${nextFrame} (${t.toFixed(2)})`;
         }
-      } else {
-        isMoving = false;
+    } else {
         morphMeshes.forEach(mesh => {
-            for (let i = 0; i < mesh.morphTargetInfluences.length; i++) 
+            for (let i = 0; i < (mesh.morphTargetInfluences ? mesh.morphTargetInfluences.length : 0); i++) 
                 mesh.morphTargetInfluences[i] = 0;
         });
-        debugFrames = "Idle";
-      }
-    } else {
-        debugFrames = "Stationary";
+        debugFrames = "Standing";
     }
 
     const tx = playerPos.x + Math.sin(camAngle) * Math.cos(camPitch) * camDist;
