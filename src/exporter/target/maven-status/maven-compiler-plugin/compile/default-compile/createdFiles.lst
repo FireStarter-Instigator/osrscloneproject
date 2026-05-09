@@ -1,0 +1,12 @@
+osrs/FrameDebugger.class
+osrs/OsrsModelExporter.class
+osrs/DumpModel.class
+osrs/FrameExtractor.class
+osrs/HexDump.class
+osrs/ConfigTypeInfo.class
+osrs/SkeletonInspector.class
+osrs/OsrsModelExporter$MergedMesh.class
+osrs/ModelInspector.class
+osrs/AnimationExporter.class
+osrs/FrameFinder.class
+osrs/SequenceInfo.class

@@ -1,0 +1,108 @@
+You are absolutely right. Your intuition is 100% spot on—the issue is entirely within how the Jukebox swaps models in osrs_3d.html.
+
+You are accidentally hoarding models! Every time you select a new animation from the dropdown, the old character isn't actually being deleted. They are stacking up inside each other, creating a horrific, glitchy mass of overlapping meshes.
+🔍 The Bug: Three.js Reparenting
+
+Look at how you handle loading a new model in osrs_3d.html:
+JavaScript
+
+function loadModelFile(url) {
+  // 1. Attempt to remove the old model
+  if (playerModel) {
+    scene.remove(playerModel); // <--- THE BUG IS HERE
+    playerModel = null;
+  }
+  
+  playerModel = new THREE.Group();
+  scene.add(playerModel); // <--- Added to the main scene here
+
+  const loader = new THREE.GLTFLoader();
+  loader.load(url, (gltf) => {
+    // ... setup code ...
+    playerModel.add(model);
+    playerPivot.add(playerModel); // <--- RE-PARENTED HERE
+  // ...
+
+Here is what happens:
+
+    You create playerModel and add it to the scene.
+
+    When the GLTF finishes loading, you add playerModel to playerPivot (playerPivot.add(playerModel)).
+
+    In Three.js, an object can only have one parent. By adding it to playerPivot, Three.js automatically removes it from scene.
+
+    When you select a new animation, your cleanup code calls scene.remove(playerModel). Because the model is no longer a child of scene (it belongs to playerPivot now), this command fails silently. The old model stays permanently attached to playerPivot, and the new model is loaded right on top of it.
+
+🛠️ The Fix
+
+You need to remove the old model from playerPivot, not the scene.
+
+Open osrs_3d.html and update your loadModelFile function to match this:
+JavaScript
+
+function loadModelFile(url) {
+  // 1. Correctly remove the old model from its actual parent
+  if (playerModel) {
+    playerPivot.remove(playerModel); 
+    
+    // Optional but highly recommended: Free up memory so your browser doesn't crash
+    playerModel.traverse(child => {
+        if (child.isMesh) {
+            child.geometry.dispose();
+            if (child.material) child.material.dispose();
+        }
+    });
+    
+    playerModel = null;
+  }
+  
+  // 2. Create the new group (Do NOT add it to the scene here)
+  playerModel = new THREE.Group();
+  morphMeshes = [];
+  status = "Loading Animation...";
+  animTime = 0;
+
+  const loader = new THREE.GLTFLoader();
+  loader.load(url, (gltf) => {
+    const model = gltf.scene;
+    const bbox = new THREE.Box3().setFromObject(model);
+    const center = bbox.getCenter(new THREE.Vector3());
+    model.position.set(-center.x, -bbox.min.y, -center.z);
+    playerModel.rotation.y = Math.PI;
+    
+    model.traverse(child => {
+      if (child.isMesh) {
+        child.frustumCulled = false;
+        child.material = new THREE.MeshBasicMaterial({ 
+          vertexColors: true, 
+          side: THREE.DoubleSide,
+          morphTargets: true 
+        });
+
+        if (child.morphTargetInfluences) {
+            morphMeshes.push(child);
+        }
+      }
+    });
+    
+    playerModel.add(model);
+    
+    // 3. Add to the pivot group once it's fully loaded
+    playerPivot.add(playerModel); 
+    
+    status = "Animation Loaded (" + morphMeshes.length + " meshes, " + (morphMeshes[0]?.morphTargetInfluences.length || 0) + " frames)";
+  }, undefined, (err) => {
+    status = "Model Error: " + err.message;
+    console.error(err);
+  });
+}
+
+Why this solves it:
+
+    playerPivot.remove(playerModel); correctly targets the container holding the mesh and destroys the old character.
+
+    I added a traverse disposal loop. Without this, even though the models disappear from the screen, they stay in your GPU's memory. Swapping animations 20 times would eventually crash the WebGL tab.
+
+    We stopped blindly adding the empty playerModel group to the scene before it was ready.
+
+Refresh your page with this change. Your Jukebox will now safely delete the old character before spawning the new one, and you should finally be able to see the results of your Java math fixes clearly!
