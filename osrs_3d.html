@@ -146,6 +146,7 @@ function init() {
       const center = bbox.getCenter(new THREE.Vector3());
       model.position.set(-center.x, -bbox.min.y, -center.z);
       playerModel.rotation.y = Math.PI;
+      
       model.traverse(child => {
         if (child.isMesh) {
           child.frustumCulled = false;
