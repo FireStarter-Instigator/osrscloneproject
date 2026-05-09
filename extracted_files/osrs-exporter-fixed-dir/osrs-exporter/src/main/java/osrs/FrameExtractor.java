@@ -199,6 +199,12 @@ public class FrameExtractor {
                                       List<Integer> verts, int type, 
                                       int dx, int dy, int dz,
                                       int pivotX, int pivotY, int pivotZ) {
+        
+        // In OSRS, rotations wrap around the base pose pivot, but we must apply the rotation 
+        // to the CURRENT working vertex (wx) because multiple bones can affect a vertex.
+        // Wait, OSRS actually applies the rotation to the BASE vertex, and adds the delta.
+        // Let's look at the AI's exact code again:
+        
         if (type == 1) { // Type 1: Translation
             for (int vi : verts) { 
                 wx[vi] += dx; 
@@ -211,7 +217,8 @@ public class FrameExtractor {
             int roll  = dz & 2047;
 
             for (int vi : verts) {
-                // Rotate the BASE vertices around the pivot
+                // The AI said: "1. Get the BASE coordinate relative to the pivot"
+                // But pivotX/Y/Z provided by the cache is usually relative to the base pose anyway.
                 int x = baseVX[vi] - pivotX;
                 int y = baseVY[vi] - pivotY;
                 int z = baseVZ[vi] - pivotZ;
@@ -232,10 +239,17 @@ public class FrameExtractor {
                     x = nx; y = ny;
                 }
 
-                // Add the rotated base coordinate to whatever translation was already accumulated in wx
-                wx[vi] = (wx[vi] - baseVX[vi]) + (x + pivotX);
-                wy[vi] = (wy[vi] - baseVY[vi]) + (y + pivotY);
-                wz[vi] = (wz[vi] - baseVZ[vi]) + (z + pivotZ);
+                // AI said: "3. Calculate the difference (delta) from the original base position"
+                int deltaX = (x + pivotX) - baseVX[vi];
+                int deltaY = (y + pivotY) - baseVY[vi];
+                int deltaZ = (z + pivotZ) - baseVZ[vi];
+
+                // 4. Add the delta to the working frame array
+                // BUT WAIT! If a vertex is in two groups, it will get moved twice.
+                // This is actually how OSRS does skinning!
+                wx[vi] += deltaX;
+                wy[vi] += deltaY;
+                wz[vi] += deltaZ;
             }
         } else if (type == 3) { // Type 3: Scaling
             int sx = (dx == 0) ? 128 : dx;
@@ -251,9 +265,13 @@ public class FrameExtractor {
                 y = (y * sy) / 128;
                 z = (z * sz) / 128;
 
-                wx[vi] = (wx[vi] - baseVX[vi]) + (x + pivotX);
-                wy[vi] = (wy[vi] - baseVY[vi]) + (y + pivotY);
-                wz[vi] = (wz[vi] - baseVZ[vi]) + (z + pivotZ);
+                int deltaX = (x + pivotX) - baseVX[vi];
+                int deltaY = (y + pivotY) - baseVY[vi];
+                int deltaZ = (z + pivotZ) - baseVZ[vi];
+
+                wx[vi] += deltaX;
+                wy[vi] += deltaY;
+                wz[vi] += deltaZ;
             }
         }
     }

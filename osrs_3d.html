@@ -5,8 +5,8 @@
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { background: #111; overflow: hidden; color: #fff; font-family: monospace; }
-  #hud  { position: fixed; bottom: 12px; left: 12px; color: #ffff00; font-size: 13px; text-shadow: 1px 1px 0 #000; pointer-events: none; z-index: 10; white-space: pre; }
-  #hint { position: fixed; top: 12px;    left: 12px; color: #ccc;    font-size: 11px; text-shadow: 1px 1px 0 #000; pointer-events: none; z-index: 10; }
+  #hud { position: fixed; bottom: 12px; left: 12px; color: #ffff00; font-size: 13px; text-shadow: 1px 1px 0 #000; pointer-events: none; z-index: 10; white-space: pre; }
+  #hint { position: fixed; top: 12px; left: 12px; color: #ccc; font-size: 11px; text-shadow: 1px 1px 0 #000; pointer-events: none; z-index: 10; }
   #controls { position: fixed; top: 12px; right: 12px; z-index: 20; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 4px; }
   .btn { background: #444; color: #fff; border: 1px solid #666; padding: 5px 10px; cursor: pointer; font-family: monospace; font-size: 12px; margin: 2px; }
   .btn:hover { background: #666; }
@@ -32,10 +32,10 @@
       <option value="assets/races/humans/anim_836.gltf">Death (836)</option>
       <option value="assets/races/humans/anim_866.gltf">Dance (866)</option>
       <option value="assets/races/humans/anim_862.gltf">Cheer (862)</option>
-    </select>
-  </div>
+      </select>
+      </div>
 
-  <div style="margin-top:5px; font-size:10px; color:#aaa;">Speed: <input type="range" id="speed" min="0" max="50" value="15" style="vertical-align:middle;"></div>
+      <div style="margin-top:5px; font-size:10px; color:#aaa;">Speed: <input type="range" id="speed" min="0" max="50" value="15" style="vertical-align:middle;"></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -69,11 +69,8 @@ function init() {
   scene.add(ground);
 
   const playerPivot = new THREE.Group();
-  const playerModel = new THREE.Group();
-  playerPivot.add(playerModel);
   scene.add(playerPivot);
 
-  const morphMeshes = [];
   let status = "Loading Model...";
   let isDebug = false;
   let isPlaying = true;
@@ -115,7 +112,8 @@ function init() {
     });
   }
 
-  // Remove the old single-file hardcoded loader entirely, it is handled by loadModelFile below
+  let playerModel = null;
+  let morphMeshes = [];
   
   const playerPos = new THREE.Vector3();
   const targetPos = new THREE.Vector3();
