@@ -134,12 +134,20 @@ function init() {
 
   function loadModelFile(url) {
     if (playerModel) {
-      scene.remove(playerModel);
+      playerPivot.remove(playerModel);
+      
+      // Free up GPU memory
+      playerModel.traverse(child => {
+          if (child.isMesh) {
+              child.geometry.dispose();
+              if (child.material) child.material.dispose();
+          }
+      });
+      
       playerModel = null;
     }
     
     playerModel = new THREE.Group();
-    scene.add(playerModel);
     morphMeshes = [];
     status = "Loading Animation...";
     animTime = 0;

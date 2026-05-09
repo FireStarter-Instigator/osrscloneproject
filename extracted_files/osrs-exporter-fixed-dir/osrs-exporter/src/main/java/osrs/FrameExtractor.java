@@ -168,7 +168,15 @@ public class FrameExtractor {
 
                 float[] morph = new float[totalVerts * 3];
                 for (int i = 0; i < totalVerts; i++) {
-                    morph[i*3]=wx[i]/128f; morph[i*3+1]=-wy[i]/128f; morph[i*3+2]=wz[i]/128f;
+                    float frameX = wx[i] / 128f;
+                    float frameY = -wy[i] / 128f;
+                    float frameZ = wz[i] / 128f;
+
+                    // GLTF morph targets must be relative DISPLACEMENTS (deltas) from the base pose,
+                    // not absolute world coordinates.
+                    morph[i*3]   = frameX - basePose[i*3];
+                    morph[i*3+1] = frameY - basePose[i*3+1];
+                    morph[i*3+2] = frameZ - basePose[i*3+2];
                 }
                 morphTargets.add(morph);
             }
@@ -325,7 +333,8 @@ public class FrameExtractor {
         for (float[] fr : frames) {
             float mX=1e9f, mY=1e9f, mZ=1e9f, XX=-1e9f, XY=-1e9f, XZ=-1e9f;
             for(int i=0; i<vC; i++) {
-                float dx=fr[i*3]-base[i*3], dy=fr[i*3+1]-base[i*3+1], dz=fr[i*3+2]-base[i*3+2];
+                // fr[i] now contains the DELTA, not the absolute position
+                float dx=fr[i*3], dy=fr[i*3+1], dz=fr[i*3+2];
                 mX=Math.min(mX,dx); XX=Math.max(XX,dx); mY=Math.min(mY,dy); XY=Math.max(XY,dy); mZ=Math.min(mZ,dz); XZ=Math.max(XZ,dz);
             }
             mins.add(new float[]{mX,mY,mZ}); maxs.add(new float[]{XX,XY,XZ});
@@ -334,7 +343,7 @@ public class FrameExtractor {
         DataOutputStream dos = new DataOutputStream(baos);
         writeLEFloats(dos, base); writeLEFloats(dos, cols);
         for (int i=0;i<fC;i++) { writeLEInt(dos,fI1[i]); writeLEInt(dos,fI2[i]); writeLEInt(dos,fI3[i]); }
-        for (float[] fr : frames) { float[] d=new float[vC*3]; for(int i=0;i<vC*3;i++)d[i]=fr[i]-base[i]; writeLEFloats(dos,d); }
+        for (float[] fr : frames) { float[] d=new float[vC*3]; for(int i=0;i<vC*3;i++)d[i]=fr[i]; writeLEFloats(dos,d); }
         String b64 = Base64.getEncoder().encodeToString(baos.toByteArray());
         StringBuilder sb = new StringBuilder("{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"COLOR_0\":1},\"indices\":2,\"targets\":[");
         for (int i=0;i<frames.size();i++) sb.append("{\"POSITION\":").append(3+i).append("}").append(i<frames.size()-1?",":"");
