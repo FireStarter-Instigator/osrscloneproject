@@ -86,76 +86,97 @@ public class FrameExtractor {
         ArchiveData ad12 = findArchive(index2, 12);
         byte[] seqData = Files.readAllBytes(new File(cacheDir, "2/12.dat").toPath());
         ArchiveFiles seqFiles = loadArchiveFiles(seqData, ad12);
-        SequenceDefinition walk = new SequenceLoader().load(819, seqFiles.findFile(819).getContents());
-        System.out.println("Walk: " + walk.getFrameIDs().length + " frames");
+
+        int[] sequences = {
+            808, // Idle
+            819, // Walk
+            824, // Run
+            422, // Punch
+            424, // Block
+            836, // Death
+            866, // Dance
+            862  // Cheer
+        };
 
         FrameLoader frameLoader = new FrameLoader();
         FramemapLoader mapLoader = new FramemapLoader();
-        List<float[]> morphTargets = new ArrayList<>();
 
-        for (int frameId : walk.getFrameIDs()) {
-            int archId = frameId >> 16;
-            int fileId = frameId & 0xFFFF;
-            
-            ArchiveData frameArch = findArchive(index0, archId);
-            if (frameArch == null) { morphTargets.add(basePose.clone()); continue; }
+        for (int seqId : sequences) {
+            FSFile seqFile = seqFiles.findFile(seqId);
+            if (seqFile == null) {
+                System.out.println("Sequence " + seqId + " not found, skipping.");
+                continue;
+            }
+            SequenceDefinition seq = new SequenceLoader().load(seqId, seqFile.getContents());
+            System.out.println("\nProcessing Sequence " + seqId + " (" + seq.getFrameIDs().length + " frames)");
 
-            byte[] aData = Files.readAllBytes(new File(cacheDir, "0/" + archId + ".dat").toPath());
-            ArchiveFiles aFiles = loadArchiveFiles(aData, frameArch);
-            FSFile fFile = aFiles.findFile(fileId);
-            if (fFile == null) { morphTargets.add(basePose.clone()); continue; }
-            byte[] fData = fFile.getContents();
+            List<float[]> morphTargets = new ArrayList<>();
 
-            int mapId = ((fData[0] & 0xFF) << 8) | (fData[1] & 0xFF);
-            byte[] mData = Files.readAllBytes(new File(cacheDir, "1/" + mapId + ".dat").toPath());
-            FramemapDefinition map = mapLoader.load(mapId, decompress(mData));
-            FrameDefinition frame = frameLoader.load(map, fileId, fData);
-            
-            int[] wx = vX.clone(), wy = vY.clone(), wz = vZ.clone();
-            
-            int pivotX = 0, pivotY = 0, pivotZ = 0;
-
-            for (int i = 0; i < frame.translator_x.length; i++) {
-                int label = frame.indexFrameIds[i];
-                if (label >= map.types.length || label >= map.frameMaps.length) continue;
+            for (int frameId : seq.getFrameIDs()) {
+                int archId = frameId >> 16;
+                int fileId = frameId & 0xFFFF;
                 
-                int type = map.types[label];
-                int dx = frame.translator_x[i];
-                int dy = frame.translator_y[i];
-                int dz = frame.translator_z[i];
+                ArchiveData frameArch = findArchive(index0, archId);
+                if (frameArch == null) { morphTargets.add(basePose.clone()); continue; }
 
-                if (type == 0) {
-                    pivotX = dx;
-                    pivotY = dy;
-                    pivotZ = dz;
-                    continue; 
-                }
+                byte[] aData = Files.readAllBytes(new File(cacheDir, "0/" + archId + ".dat").toPath());
+                ArchiveFiles aFiles = loadArchiveFiles(aData, frameArch);
+                FSFile fFile = aFiles.findFile(fileId);
+                if (fFile == null) { morphTargets.add(basePose.clone()); continue; }
+                byte[] fData = fFile.getContents();
 
-                int[] labelGroups = map.frameMaps[label];
-                if (labelGroups == null) continue;
+                int mapId = ((fData[0] & 0xFF) << 8) | (fData[1] & 0xFF);
+                byte[] mData = Files.readAllBytes(new File(cacheDir, "1/" + mapId + ".dat").toPath());
+                FramemapDefinition map = mapLoader.load(mapId, decompress(mData));
+                FrameDefinition frame = frameLoader.load(map, fileId, fData);
+                
+                int[] wx = vX.clone(), wy = vY.clone(), wz = vZ.clone();
+                
+                int pivotX = 0, pivotY = 0, pivotZ = 0;
 
-                List<Integer> labelVerts = new ArrayList<>();
-                for (int grp : labelGroups) {
-                    if (grp < vertexGroups.length && vertexGroups[grp] != null) {
-                        for (int vi : vertexGroups[grp]) labelVerts.add(vi);
+                for (int i = 0; i < frame.translator_x.length; i++) {
+                    int label = frame.indexFrameIds[i];
+                    if (label >= map.types.length || label >= map.frameMaps.length) continue;
+                    
+                    int type = map.types[label];
+                    int dx = frame.translator_x[i];
+                    int dy = frame.translator_y[i];
+                    int dz = frame.translator_z[i];
+
+                    if (type == 0) {
+                        pivotX = dx;
+                        pivotY = dy;
+                        pivotZ = dz;
+                        continue; 
+                    }
+
+                    int[] labelGroups = map.frameMaps[label];
+                    if (labelGroups == null) continue;
+
+                    List<Integer> labelVerts = new ArrayList<>();
+                    for (int grp : labelGroups) {
+                        if (grp < vertexGroups.length && vertexGroups[grp] != null) {
+                            for (int vi : vertexGroups[grp]) labelVerts.add(vi);
+                        }
+                    }
+                    
+                    if (!labelVerts.isEmpty()) {
+                        // Pass vX/vY/vZ as base reference for rotation math
+                        animateDirect(wx, wy, wz, vX, vY, vZ, labelVerts, type, dx, dy, dz, pivotX, pivotY, pivotZ);
                     }
                 }
-                
-                if (!labelVerts.isEmpty()) {
-                    // Pass vX/vY/vZ as base reference for rotation math
-                    animateDirect(wx, wy, wz, vX, vY, vZ, labelVerts, type, dx, dy, dz, pivotX, pivotY, pivotZ);
+
+                float[] morph = new float[totalVerts * 3];
+                for (int i = 0; i < totalVerts; i++) {
+                    morph[i*3]=wx[i]/128f; morph[i*3+1]=-wy[i]/128f; morph[i*3+2]=wz[i]/128f;
                 }
+                morphTargets.add(morph);
             }
 
-            float[] morph = new float[totalVerts * 3];
-            for (int i = 0; i < totalVerts; i++) {
-                morph[i*3]=wx[i]/128f; morph[i*3+1]=-wy[i]/128f; morph[i*3+2]=wz[i]/128f;
-            }
-            morphTargets.add(morph);
+            File seqOutFile = new File("../../../assets/races/humans/anim_" + seqId + ".gltf");
+            exportGltf(basePose, totalVerts, merged[4], merged[5], merged[6], merged[4].length, merged[7], morphTargets, seqOutFile);
+            System.out.println("Saved: " + seqOutFile.getAbsolutePath());
         }
-
-        exportGltf(basePose, totalVerts, merged[4], merged[5], merged[6], merged[4].length, merged[7], morphTargets, outFile);
-        System.out.println("Done: " + morphTargets.size() + " frames -> " + outFile.getAbsolutePath());
     }
 
     private static void loadModelWithGroups(List<ModelDefinition> parts, ModelLoader loader, File cacheDir, int id) throws Exception {

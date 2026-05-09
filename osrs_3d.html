@@ -19,7 +19,22 @@
 <div id="controls">
   <button id="debugToggle" class="btn">Debug: OFF</button>
   <button id="playToggle" class="btn active">PAUSE</button>
-  <button id="btnPlayWalk" class="btn" style="background:#4CAF50;">Play Walk (In Place)</button>
+  <button id="btnPlayWalk" class="btn" style="background:#4CAF50;">Force Anim</button>
+  
+  <div style="margin-top: 10px;">
+    <label style="font-size:12px; font-weight:bold;">Jukebox:</label>
+    <select id="animSelect" style="padding: 2px; border-radius: 4px;">
+      <option value="assets/races/humans/anim_808.gltf">Idle (808)</option>
+      <option value="assets/races/humans/anim_819.gltf" selected>Walk (819)</option>
+      <option value="assets/races/humans/anim_824.gltf">Run (824)</option>
+      <option value="assets/races/humans/anim_422.gltf">Punch (422)</option>
+      <option value="assets/races/humans/anim_424.gltf">Block (424)</option>
+      <option value="assets/races/humans/anim_836.gltf">Death (836)</option>
+      <option value="assets/races/humans/anim_866.gltf">Dance (866)</option>
+      <option value="assets/races/humans/anim_862.gltf">Cheer (862)</option>
+    </select>
+  </div>
+
   <div style="margin-top:5px; font-size:10px; color:#aaa;">Speed: <input type="range" id="speed" min="0" max="50" value="15" style="vertical-align:middle;"></div>
 </div>
 
@@ -100,39 +115,8 @@ function init() {
     });
   }
 
-  if (typeof THREE.GLTFLoader !== 'undefined') {
-    new THREE.GLTFLoader().load('player_walk.gltf?v=' + Date.now(), (gltf) => {
-      const model = gltf.scene;
-      const bbox = new THREE.Box3().setFromObject(model);
-      const center = bbox.getCenter(new THREE.Vector3());
-      model.position.set(-center.x, -bbox.min.y, -center.z);
-      playerModel.rotation.y = Math.PI;
-      model.traverse(child => {
-        if (child.isMesh) {
-          child.frustumCulled = false; // PREVENT DISAPPEARING
-          // Explicitly enable morph targets on material
-          child.material = new THREE.MeshBasicMaterial({ 
-            vertexColors: true, 
-            side: THREE.DoubleSide,
-            morphTargets: true 
-          });
-
-          if (child.morphTargetInfluences) {
-              morphMeshes.push(child);
-              console.log("Mesh with morph targets found:", child.name, "Frames:", child.morphTargetInfluences.length);
-              // Log the first few deltas if possible (accessors are hard to reach here)
-          }
-        }
-      });
-      
-      playerModel.add(model);
-      status = "Animation Loaded (" + morphMeshes.length + " meshes, " + (morphMeshes[0]?.morphTargetInfluences.length || 0) + " frames)";
-    }, undefined, (err) => {
-      status = "Model Error: " + err.message;
-      console.error(err);
-    });
-  }
-
+  // Remove the old single-file hardcoded loader entirely, it is handled by loadModelFile below
+  
   const playerPos = new THREE.Vector3();
   const targetPos = new THREE.Vector3();
   let isMoving = false;
@@ -143,8 +127,58 @@ function init() {
   document.getElementById('btnPlayWalk').onclick = function() {
     forceWalk = !forceWalk;
     this.style.background = forceWalk ? "#f44336" : "#4CAF50";
-    this.innerText = forceWalk ? "Stop Walk" : "Play Walk (In Place)";
+    this.innerText = forceWalk ? "Stop Anim" : "Force Anim";
   };
+
+  document.getElementById('animSelect').addEventListener('change', function(e) {
+    loadModelFile(e.target.value);
+  });
+
+  function loadModelFile(url) {
+    if (playerModel) {
+      scene.remove(playerModel);
+      playerModel = null;
+    }
+    
+    playerModel = new THREE.Group();
+    scene.add(playerModel);
+    morphMeshes = [];
+    status = "Loading Animation...";
+    animTime = 0;
+
+    const loader = new THREE.GLTFLoader();
+    loader.load(url, (gltf) => {
+      const model = gltf.scene;
+      const bbox = new THREE.Box3().setFromObject(model);
+      const center = bbox.getCenter(new THREE.Vector3());
+      model.position.set(-center.x, -bbox.min.y, -center.z);
+      playerModel.rotation.y = Math.PI;
+      model.traverse(child => {
+        if (child.isMesh) {
+          child.frustumCulled = false;
+          child.material = new THREE.MeshBasicMaterial({ 
+            vertexColors: true, 
+            side: THREE.DoubleSide,
+            morphTargets: true 
+          });
+
+          if (child.morphTargetInfluences) {
+              morphMeshes.push(child);
+          }
+        }
+      });
+      
+      playerModel.add(model);
+      playerPivot.add(playerModel);
+      status = "Animation Loaded (" + morphMeshes.length + " meshes, " + (morphMeshes[0]?.morphTargetInfluences.length || 0) + " frames)";
+    }, undefined, (err) => {
+      status = "Model Error: " + err.message;
+      console.error(err);
+    });
+  }
+
+  // Initial Load
+  loadModelFile('assets/races/humans/anim_819.gltf');
 
   function moveTo(x, y) {
     const raycaster = new THREE.Raycaster();
