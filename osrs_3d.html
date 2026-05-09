@@ -16,10 +16,8 @@
 <body>
 <div id="hud">Initializing...</div>
 <div id="hint">Click to move | Actual OSRS Walk Animation!</div>
-<div id="controls">
+<div id="controls" style="pointer-events: auto;">
   <button id="debugToggle" class="btn">Debug: OFF</button>
-  <button id="playToggle" class="btn active">PAUSE</button>
-  <button id="btnPlayWalk" class="btn" style="background:#4CAF50;">Force Anim</button>
   
   <div style="margin-top: 10px;">
     <label style="font-size:12px; font-weight:bold;">Jukebox:</label>
@@ -82,11 +80,7 @@ function init() {
     e.target.classList.toggle('active', isDebug);
     updateMaterials();
   };
-  document.getElementById('playToggle').onclick = (e) => {
-    isPlaying = !isPlaying;
-    e.target.innerText = isPlaying ? "PAUSE" : "PLAY";
-    e.target.classList.toggle('active', isPlaying);
-  };
+
   document.getElementById('speed').oninput = (e) => {
     animSpeed = e.target.value / 100;
   };
@@ -118,15 +112,8 @@ function init() {
   const playerPos = new THREE.Vector3();
   const targetPos = new THREE.Vector3();
   let isMoving = false;
-  let forceWalk = false;
   let animTime = 0;
   let debugFrames = "";
-
-  document.getElementById('btnPlayWalk').onclick = function() {
-    forceWalk = !forceWalk;
-    this.style.background = forceWalk ? "#f44336" : "#4CAF50";
-    this.innerText = forceWalk ? "Stop Anim" : "Force Anim";
-  };
 
   document.getElementById('animSelect').addEventListener('change', function(e) {
     loadModelFile(e.target.value);
@@ -202,7 +189,7 @@ function init() {
   }
 
   window.addEventListener('mousedown', e => { 
-    if(e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT') return;
+    if (e.target.closest('#controls') || e.target.closest('#hud') || e.target.closest('#hint')) return;
     if(e.button === 0) moveTo(e.clientX, e.clientY); 
   });
   
@@ -226,44 +213,35 @@ function init() {
   function animate() {
     requestAnimationFrame(animate);
     
-    let isActuallyMoving = false;
-    
     if (isMoving) {
       const dir = new THREE.Vector3().subVectors(targetPos, playerPos);
       if (dir.length() > 0.1) {
         playerPivot.rotation.y = Math.atan2(dir.x, dir.z);
         playerPos.addScaledVector(dir.normalize(), 0.15);
         playerPivot.position.copy(playerPos);
-        isActuallyMoving = true;
       } else {
         isMoving = false;
       }
     }
 
-    if (isActuallyMoving || forceWalk) {
-        if (isPlaying) animTime += animSpeed;
+    // Always play the animation
+    if (isPlaying) animTime += animSpeed;
+    
+    if (morphMeshes.length > 0) {
+        const frameCount = morphMeshes[0].morphTargetInfluences.length;
+        const currentFrame = Math.floor(animTime) % frameCount;
+        const nextFrame = (currentFrame + 1) % frameCount;
+        const t = animTime % 1.0;
         
-        if (morphMeshes.length > 0) {
-            const frameCount = morphMeshes[0].morphTargetInfluences.length;
-            const currentFrame = Math.floor(animTime) % frameCount;
-            const nextFrame = (currentFrame + 1) % frameCount;
-            const t = animTime % 1.0;
-            
-            morphMeshes.forEach(mesh => {
-                for (let i = 0; i < frameCount; i++) {
-                    mesh.morphTargetInfluences[i] = 0;
-                }
-                mesh.morphTargetInfluences[currentFrame] = 1 - t;
-                mesh.morphTargetInfluences[nextFrame] = t;
-            });
-            debugFrames = `Frame: ${currentFrame} -> ${nextFrame} (${t.toFixed(2)})`;
-        }
-    } else {
         morphMeshes.forEach(mesh => {
-            for (let i = 0; i < (mesh.morphTargetInfluences ? mesh.morphTargetInfluences.length : 0); i++) 
+            for (let i = 0; i < frameCount; i++) {
                 mesh.morphTargetInfluences[i] = 0;
+            }
+            // Linear interpolation (tweening) between current frame and next frame
+            mesh.morphTargetInfluences[currentFrame] = 1 - t;
+            mesh.morphTargetInfluences[nextFrame] = t;
         });
-        debugFrames = "Standing";
+        debugFrames = `Frame: ${currentFrame} -> ${nextFrame} (${t.toFixed(2)})`;
     }
 
     const tx = playerPos.x + Math.sin(camAngle) * Math.cos(camPitch) * camDist;
