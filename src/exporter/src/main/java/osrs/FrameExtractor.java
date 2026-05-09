@@ -180,7 +180,7 @@ public class FrameExtractor {
                 morphTargets.add(morph);
             }
 
-            File seqOutFile = new File("../../public/assets/races/humans/anim_" + seqId + ".gltf");
+            File seqOutFile = new File("../../assets/races/humans/anim_" + seqId + ".gltf");
             seqOutFile.getParentFile().mkdirs();
             exportGltf(basePose, totalVerts, merged[4], merged[5], merged[6], merged[4].length, merged[7], morphTargets, seqOutFile);
             System.out.println("Saved: " + seqOutFile.getAbsolutePath());
