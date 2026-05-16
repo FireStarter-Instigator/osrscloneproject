@@ -1,0 +1,15 @@
+# Build artifacts
+target/
+*.class
+
+# Cache and Large Assets
+cache/
+.archive/
+
+# Temporary / External files
+external/
+ai_handovers/
+
+# System files
+.DS_Store
+Thumbs.db
