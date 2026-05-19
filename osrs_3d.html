@@ -308,8 +308,9 @@ function init() {
             
             const jLShoulder = new THREE.Vector3(0.2, 1.25, 0);
             const jRShoulder = new THREE.Vector3(-0.2, 1.25, 0);
-            const jLElbow = new THREE.Vector3(0.2, 0.85, 0);
-            const jRElbow = new THREE.Vector3(-0.2, 0.85, 0);
+            // Moved elbow up from 0.85 to 1.05 to bend at the actual elbow instead of the wrist
+            const jLElbow = new THREE.Vector3(0.2, 1.05, 0);
+            const jRElbow = new THREE.Vector3(-0.2, 1.05, 0);
             
             const xAxis = new THREE.Vector3(1, 0, 0);
             
@@ -319,17 +320,24 @@ function init() {
             for (let i = 0; i < positions.length; i += 3) {
                 const v = new THREE.Vector3(origPos[i], origPos[i+1], origPos[i+2]);
                 
+                // Exclude the silver direction arrow on the floor (y is very close to 0 and it extends far horizontally)
+                if (v.y < 0.05 && (Math.abs(v.z) > 0.15 || Math.abs(v.x) > 0.15)) {
+                    positions[i] = v.x;
+                    positions[i+1] = v.y;
+                    positions[i+2] = v.z;
+                    continue; // Skip all animation logic for the arrow so it stays static
+                }
+
                 // Define body parts
                 // Arms: wide enough (includes hands) OR high up and slightly wide (includes inner shoulders/armpits)
-                // Lowered inner-shoulder Y to 0.8 and widened X to 0.12 to catch the last stubborn armpit point
                 const isArm = (Math.abs(v.x) >= 0.15 && v.y < 1.4) || (v.y >= 0.8 && Math.abs(v.x) >= 0.12);
                 
                 if (isArm) {
                     if (v.x > 0) { // Left Arm
-                        if (v.y < 0.9) v.sub(jLElbow).applyAxisAngle(xAxis, lElbowAngle).add(jLElbow);
+                        if (v.y < 1.05) v.sub(jLElbow).applyAxisAngle(xAxis, lElbowAngle).add(jLElbow); // Threshold moved to 1.05
                         v.sub(jLShoulder).applyAxisAngle(xAxis, lShoulderAngle).add(jLShoulder);
                     } else { // Right Arm
-                        if (v.y < 0.9) v.sub(jRElbow).applyAxisAngle(xAxis, rElbowAngle).add(jRElbow);
+                        if (v.y < 1.05) v.sub(jRElbow).applyAxisAngle(xAxis, rElbowAngle).add(jRElbow); // Threshold moved to 1.05
                         v.sub(jRShoulder).applyAxisAngle(xAxis, rShoulderAngle).add(jRShoulder);
                     }
                 } else if (v.y < 0.8) { 
