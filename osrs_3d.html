@@ -19,6 +19,7 @@
 <div id="controls" style="pointer-events: auto;">
   <button id="debugToggle" class="btn">Debug: OFF</button>
   <button id="aiAnimToggle" class="btn" style="margin-left: 5px; background: #004488;">AI Procedural Anim: OFF</button>
+  <button id="aiSkelToggle" class="btn" style="margin-left: 5px; background: #880044;">AI Skeletal Anim: OFF</button>
   
   <div style="margin-top: 10px;">
     <label style="font-size:12px; font-weight:bold;">Jukebox:</label>
@@ -76,21 +77,31 @@ function init() {
   let animSpeed = 0.15;
 
   let isAiAnim = false;
+  let isAiSkeletal = false;
 
-  document.getElementById('aiAnimToggle').onclick = (e) => {
-    isAiAnim = !isAiAnim;
-    e.target.innerText = "AI Procedural Anim: " + (isAiAnim ? "ON" : "OFF");
-    e.target.classList.toggle('active', isAiAnim);
-    
-    // If turning off, restore original vertex positions
-    if (!isAiAnim) {
+  function restoreOriginalPositions() {
       morphMeshes.forEach(mesh => {
         if (mesh.userData.originalPositions) {
           mesh.geometry.attributes.position.array.set(mesh.userData.originalPositions);
           mesh.geometry.attributes.position.needsUpdate = true;
         }
       });
-    }
+  }
+
+  document.getElementById('aiAnimToggle').onclick = (e) => {
+    isAiAnim = !isAiAnim;
+    if(isAiAnim) { isAiSkeletal = false; document.getElementById('aiSkelToggle').innerText = "AI Skeletal Anim: OFF"; document.getElementById('aiSkelToggle').classList.remove('active'); }
+    e.target.innerText = "AI Procedural Anim: " + (isAiAnim ? "ON" : "OFF");
+    e.target.classList.toggle('active', isAiAnim);
+    restoreOriginalPositions();
+  };
+
+  document.getElementById('aiSkelToggle').onclick = (e) => {
+    isAiSkeletal = !isAiSkeletal;
+    if(isAiSkeletal) { isAiAnim = false; document.getElementById('aiAnimToggle').innerText = "AI Procedural Anim: OFF"; document.getElementById('aiAnimToggle').classList.remove('active'); }
+    e.target.innerText = "AI Skeletal Anim: " + (isAiSkeletal ? "ON" : "OFF");
+    e.target.classList.toggle('active', isAiSkeletal);
+    restoreOriginalPositions();
   };
 
   document.getElementById('debugToggle').onclick = (e) => {
@@ -250,7 +261,86 @@ function init() {
     // Always play the animation
     if (isPlaying) animTime += animSpeed;
     
-    if (isAiAnim && morphMeshes.length > 0) {
+    if (isAiSkeletal && morphMeshes.length > 0) {
+        debugFrames = "AI Skeletal (Rotational) Walk Active";
+        morphMeshes.forEach(mesh => {
+            if (mesh.morphTargetInfluences) {
+                for (let i = 0; i < mesh.morphTargetInfluences.length; i++) mesh.morphTargetInfluences[i] = 0;
+            }
+            if (!mesh.userData.originalPositions) return;
+            
+            const positions = mesh.geometry.attributes.position.array;
+            const origPos = mesh.userData.originalPositions;
+            const phase = animTime * 0.5;
+            
+            // Define heuristic joints
+            const jLHip = new THREE.Vector3(0.12, 0.75, 0);
+            const jRHip = new THREE.Vector3(-0.12, 0.75, 0);
+            const jLKnee = new THREE.Vector3(0.12, 0.35, 0);
+            const jRKnee = new THREE.Vector3(-0.12, 0.35, 0);
+            const jLShoulder = new THREE.Vector3(0.2, 1.2, 0);
+            const jRShoulder = new THREE.Vector3(-0.2, 1.2, 0);
+            const jLElbow = new THREE.Vector3(0.3, 0.9, 0);
+            const jRElbow = new THREE.Vector3(-0.3, 0.9, 0);
+            
+            // Calculate angles
+            // Legs swing opposite to each other
+            const lHipAngle = Math.sin(phase) * 0.5;
+            const rHipAngle = Math.sin(phase + Math.PI) * 0.5;
+            // Knees only bend backwards (positive X rotation assuming Z is forward)
+            // If they are swinging forward (negative sin), don't bend knee much.
+            const lKneeAngle = Math.max(0, -Math.sin(phase - 0.5)) * 0.8;
+            const rKneeAngle = Math.max(0, -Math.sin(phase + Math.PI - 0.5)) * 0.8;
+            
+            // Arms swing opposite to legs
+            const lShoulderAngle = Math.sin(phase + Math.PI) * 0.4;
+            const rShoulderAngle = Math.sin(phase) * 0.4;
+            const lElbowAngle = Math.max(0, -Math.sin(phase + Math.PI)) * 0.6;
+            const rElbowAngle = Math.max(0, -Math.sin(phase)) * 0.6;
+            
+            const xAxis = new THREE.Vector3(1, 0, 0);
+            
+            for (let i = 0; i < positions.length; i += 3) {
+                const v = new THREE.Vector3(origPos[i], origPos[i+1], origPos[i+2]);
+                
+                if (v.y < 0.75) { 
+                    // LEGS
+                    if (v.x > 0) { // Left Leg
+                        if (v.y < 0.35) { // Left Lower Leg
+                            v.sub(jLKnee).applyAxisAngle(xAxis, lKneeAngle).add(jLKnee);
+                        }
+                        v.sub(jLHip).applyAxisAngle(xAxis, lHipAngle).add(jLHip);
+                    } else { // Right Leg
+                        if (v.y < 0.35) { // Right Lower Leg
+                            v.sub(jRKnee).applyAxisAngle(xAxis, rKneeAngle).add(jRKnee);
+                        }
+                        v.sub(jRHip).applyAxisAngle(xAxis, rHipAngle).add(jRHip);
+                    }
+                } else if (v.y > 0.8 && Math.abs(v.x) > 0.15) { 
+                    // ARMS
+                    if (v.x > 0) { // Left Arm
+                        if (v.y < 0.9) { // Left Forearm
+                            v.sub(jLElbow).applyAxisAngle(xAxis, lElbowAngle).add(jLElbow);
+                        }
+                        v.sub(jLShoulder).applyAxisAngle(xAxis, lShoulderAngle).add(jLShoulder);
+                    } else { // Right Arm
+                        if (v.y < 0.9) { // Right Forearm
+                            v.sub(jRElbow).applyAxisAngle(xAxis, rElbowAngle).add(jRElbow);
+                        }
+                        v.sub(jRShoulder).applyAxisAngle(xAxis, rShoulderAngle).add(jRShoulder);
+                    }
+                }
+                
+                // Add slight bobbing to everything to simulate weight transfer
+                v.y += Math.abs(Math.cos(phase * 2)) * 0.05;
+                
+                positions[i] = v.x;
+                positions[i+1] = v.y;
+                positions[i+2] = v.z;
+            }
+            mesh.geometry.attributes.position.needsUpdate = true;
+        });
+    } else if (isAiAnim && morphMeshes.length > 0) {
         debugFrames = "AI Procedural Walk Active";
         // Simple procedural walk manipulating vertices relative to Y-height
         morphMeshes.forEach(mesh => {
