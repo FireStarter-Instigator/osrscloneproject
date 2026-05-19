@@ -186,13 +186,14 @@ function init() {
           // Store original positions for procedural animation
           child.userData.originalPositions = new Float32Array(child.geometry.attributes.position.array);
           
-          // Debug: Try to paint the "arrow" red to identify it
+          // Debug: Try to paint the absolute lowest vertices red to identify the arrow's height
           if (child.geometry.attributes.color) {
               const colors = child.geometry.attributes.color.array;
               const pos = child.geometry.attributes.position.array;
               for (let i = 0; i < pos.length; i += 3) {
-                  // If it's very close to the floor (y < 0.05) and extends wide (x > 0.15 or z > 0.15)
-                  if (pos[i+1] < 0.05 && (Math.abs(pos[i]) > 0.15 || Math.abs(pos[i+2]) > 0.15)) {
+                  // The floor in raw coordinates is around -0.046.
+                  // Paint everything below y=0.0 red (should hit soles of boots + arrow)
+                  if (pos[i+1] < 0.0) {
                       colors[i] = 1.0;   // Red
                       colors[i+1] = 0.0; // Green
                       colors[i+2] = 0.0; // Blue
