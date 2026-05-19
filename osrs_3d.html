@@ -279,10 +279,10 @@ function init() {
             
             function getLegAngles(t) {
                 // t=0: heel strike (front), t=0.25: mid stance, t=0.5: toe off (back), t=0.75: mid swing
-                // Hip: -0.6 is forward (-Z), +0.6 is backward (+Z)
-                const hip = Math.cos(t * Math.PI * 2) * -0.55; 
-                // Knee: only bends during swing phase (t=0.5 to 1.0)
-                const knee = t > 0.5 ? Math.sin((t - 0.5) * Math.PI * 2) * 1.2 : 0;
+                // Hip: +0.55 is forward (-Z), -0.55 is backward (+Z)
+                const hip = Math.cos(t * Math.PI * 2) * 0.55; 
+                // Knee: only bends backward (negative angle) during swing phase (t=0.5 to 1.0)
+                const knee = t > 0.5 ? Math.sin((t - 0.5) * Math.PI * 2) * -1.2 : 0;
                 // Ankle: toes up (-) at strike (t=0), flat (0) at mid, toes down (+) at off (t=0.5)
                 const ankle = Math.cos(t * Math.PI * 2) * -0.3;
                 return { hip, knee, ankle };
@@ -291,11 +291,11 @@ function init() {
             const lLeg = getLegAngles(tL);
             const rLeg = getLegAngles(tR);
             
-            // Arms swing opposite to legs. Left leg front (t=0, hip negative) -> Left arm back (positive)
-            const lShoulderAngle = Math.cos(tL * Math.PI * 2) * 0.35;
-            const rShoulderAngle = Math.cos(tR * Math.PI * 2) * 0.35;
+            // Arms swing opposite to legs. Left leg front (t=0, hip positive) -> Left arm back (negative)
+            const lShoulderAngle = Math.cos(tL * Math.PI * 2) * -0.35;
+            const rShoulderAngle = Math.cos(tR * Math.PI * 2) * -0.35;
             
-            // Elbows constantly slightly bent inward, flexes more during swing
+            // Elbows constantly slightly bent forward (positive)
             const lElbowAngle = (Math.sin(tL * Math.PI * 2) + 1.0) * 0.2;
             const rElbowAngle = (Math.sin(tR * Math.PI * 2) + 1.0) * 0.2;
 
@@ -320,8 +320,8 @@ function init() {
                 const v = new THREE.Vector3(origPos[i], origPos[i+1], origPos[i+2]);
                 
                 // Define body parts
-                // Expand arm threshold inward (0.13) to grab inner shoulder vertices and prevent tearing
-                const isArm = (v.y > 0.8 && Math.abs(v.x) > 0.13);
+                // Arms: wide enough (includes hands) OR high up and slightly wide (includes inner shoulders)
+                const isArm = (Math.abs(v.x) >= 0.18 && v.y < 1.4) || (v.y >= 1.0 && Math.abs(v.x) >= 0.13);
                 
                 if (isArm) {
                     if (v.x > 0) { // Left Arm
