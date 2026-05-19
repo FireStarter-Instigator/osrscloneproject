@@ -271,68 +271,77 @@ function init() {
             
             const positions = mesh.geometry.attributes.position.array;
             const origPos = mesh.userData.originalPositions;
-            const phase = animTime * 0.5;
+            // Negative phase makes him walk forward (local -Z is front)
+            const phase = -animTime * 0.4; 
             
-            // Define heuristic joints
-            const jLHip = new THREE.Vector3(0.12, 0.75, 0);
-            const jRHip = new THREE.Vector3(-0.12, 0.75, 0);
-            const jLKnee = new THREE.Vector3(0.12, 0.35, 0);
-            const jRKnee = new THREE.Vector3(-0.12, 0.35, 0);
-            const jLShoulder = new THREE.Vector3(0.2, 1.2, 0);
-            const jRShoulder = new THREE.Vector3(-0.2, 1.2, 0);
-            const jLElbow = new THREE.Vector3(0.3, 0.9, 0);
-            const jRElbow = new THREE.Vector3(-0.3, 0.9, 0);
+            // Define heuristic joints (Local space: +X is Left, -X is Right, -Z is Front)
+            const jLHip = new THREE.Vector3(0.12, 0.8, 0);
+            const jRHip = new THREE.Vector3(-0.12, 0.8, 0);
+            // Move knees slightly to the front (-Z) so the back of the leg doesn't collapse
+            const jLKnee = new THREE.Vector3(0.12, 0.45, -0.05); 
+            const jRKnee = new THREE.Vector3(-0.12, 0.45, -0.05);
             
-            // Calculate angles
-            // Legs swing opposite to each other
-            const lHipAngle = Math.sin(phase) * 0.5;
-            const rHipAngle = Math.sin(phase + Math.PI) * 0.5;
-            // Knees only bend backwards (positive X rotation assuming Z is forward)
-            // If they are swinging forward (negative sin), don't bend knee much.
-            const lKneeAngle = Math.max(0, -Math.sin(phase - 0.5)) * 0.8;
-            const rKneeAngle = Math.max(0, -Math.sin(phase + Math.PI - 0.5)) * 0.8;
+            const jLShoulder = new THREE.Vector3(0.25, 1.3, 0);
+            const jRShoulder = new THREE.Vector3(-0.25, 1.3, 0);
+            const jLElbow = new THREE.Vector3(0.25, 0.9, 0);
+            const jRElbow = new THREE.Vector3(-0.25, 0.9, 0);
             
-            // Arms swing opposite to legs
+            // Hips: swing forward (local -Z, negative angle) and backward
+            const lHipAngle = Math.sin(phase) * 0.6;
+            const rHipAngle = Math.sin(phase + Math.PI) * 0.6;
+            
+            // Knees: Bend backward (to local +Z, positive angle) when leg swings forward
+            const lKneeAngle = Math.max(0, -Math.sin(phase - 0.3)) * 0.9;
+            const rKneeAngle = Math.max(0, -Math.sin(phase + Math.PI - 0.3)) * 0.9;
+            
+            // Shoulders: swing opposite to legs
             const lShoulderAngle = Math.sin(phase + Math.PI) * 0.4;
             const rShoulderAngle = Math.sin(phase) * 0.4;
-            const lElbowAngle = Math.max(0, -Math.sin(phase + Math.PI)) * 0.6;
-            const rElbowAngle = Math.max(0, -Math.sin(phase)) * 0.6;
+            
+            // Elbows: Bend slightly forward continuously
+            const lElbowAngle = Math.max(0, -Math.sin(phase + Math.PI)) * 0.4 + 0.1;
+            const rElbowAngle = Math.max(0, -Math.sin(phase)) * 0.4 + 0.1;
             
             const xAxis = new THREE.Vector3(1, 0, 0);
             
             for (let i = 0; i < positions.length; i += 3) {
                 const v = new THREE.Vector3(origPos[i], origPos[i+1], origPos[i+2]);
                 
-                if (v.y < 0.75) { 
-                    // LEGS
-                    if (v.x > 0) { // Left Leg
-                        if (v.y < 0.35) { // Left Lower Leg
-                            v.sub(jLKnee).applyAxisAngle(xAxis, lKneeAngle).add(jLKnee);
+                // Group vertices into heuristic body parts
+                if (Math.abs(v.x) < 0.18) { 
+                    // LEGS AND CORE
+                    if (v.y < 0.8) { // Below waist
+                        if (v.x > 0) { // Left Leg
+                            if (v.y < 0.45) { // Left Shin/Foot
+                                v.sub(jLKnee).applyAxisAngle(xAxis, lKneeAngle).add(jLKnee);
+                            }
+                            v.sub(jLHip).applyAxisAngle(xAxis, lHipAngle).add(jLHip);
+                        } else { // Right Leg
+                            if (v.y < 0.45) { // Right Shin/Foot
+                                v.sub(jRKnee).applyAxisAngle(xAxis, rKneeAngle).add(jRKnee);
+                            }
+                            v.sub(jRHip).applyAxisAngle(xAxis, rHipAngle).add(jRHip);
                         }
-                        v.sub(jLHip).applyAxisAngle(xAxis, lHipAngle).add(jLHip);
-                    } else { // Right Leg
-                        if (v.y < 0.35) { // Right Lower Leg
-                            v.sub(jRKnee).applyAxisAngle(xAxis, rKneeAngle).add(jRKnee);
-                        }
-                        v.sub(jRHip).applyAxisAngle(xAxis, rHipAngle).add(jRHip);
                     }
-                } else if (v.y > 0.8 && Math.abs(v.x) > 0.15) { 
-                    // ARMS
-                    if (v.x > 0) { // Left Arm
-                        if (v.y < 0.9) { // Left Forearm
-                            v.sub(jLElbow).applyAxisAngle(xAxis, lElbowAngle).add(jLElbow);
+                } else {
+                    // ARMS AND HANDS (X is wide)
+                    if (v.y < 1.4) { // Exclude wide hats/shoulderpads
+                        if (v.x > 0) { // Left Arm
+                            if (v.y < 0.9) { // Left Forearm & Hand
+                                v.sub(jLElbow).applyAxisAngle(xAxis, lElbowAngle).add(jLElbow);
+                            }
+                            v.sub(jLShoulder).applyAxisAngle(xAxis, lShoulderAngle).add(jLShoulder);
+                        } else { // Right Arm
+                            if (v.y < 0.9) { // Right Forearm & Hand
+                                v.sub(jRElbow).applyAxisAngle(xAxis, rElbowAngle).add(jRElbow);
+                            }
+                            v.sub(jRShoulder).applyAxisAngle(xAxis, rShoulderAngle).add(jRShoulder);
                         }
-                        v.sub(jLShoulder).applyAxisAngle(xAxis, lShoulderAngle).add(jLShoulder);
-                    } else { // Right Arm
-                        if (v.y < 0.9) { // Right Forearm
-                            v.sub(jRElbow).applyAxisAngle(xAxis, rElbowAngle).add(jRElbow);
-                        }
-                        v.sub(jRShoulder).applyAxisAngle(xAxis, rShoulderAngle).add(jRShoulder);
                     }
                 }
                 
-                // Add slight bobbing to everything to simulate weight transfer
-                v.y += Math.abs(Math.cos(phase * 2)) * 0.05;
+                // Add slight vertical bobbing to simulate weight transfer
+                v.y += Math.abs(Math.cos(phase * 2)) * 0.04;
                 
                 positions[i] = v.x;
                 positions[i+1] = v.y;
