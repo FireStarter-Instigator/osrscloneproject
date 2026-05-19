@@ -320,14 +320,6 @@ function init() {
             for (let i = 0; i < positions.length; i += 3) {
                 const v = new THREE.Vector3(origPos[i], origPos[i+1], origPos[i+2]);
                 
-                // Exclude the silver direction arrow on the floor (y is very close to 0 and it extends far horizontally)
-                if (v.y < 0.05 && (Math.abs(v.z) > 0.15 || Math.abs(v.x) > 0.15)) {
-                    positions[i] = v.x;
-                    positions[i+1] = v.y;
-                    positions[i+2] = v.z;
-                    continue; // Skip all animation logic for the arrow so it stays static
-                }
-
                 // Define body parts
                 // Arms: wide enough (includes hands) OR high up and slightly wide (includes inner shoulders/armpits)
                 const isArm = (Math.abs(v.x) >= 0.15 && v.y < 1.4) || (v.y >= 0.8 && Math.abs(v.x) >= 0.12);
