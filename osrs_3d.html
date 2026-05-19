@@ -170,7 +170,10 @@ function init() {
     animTime = 0;
 
     const loader = new THREE.GLTFLoader();
-    loader.load(url, (gltf) => {
+    // Append a timestamp to bypass browser cache
+    const cacheBusterUrl = url + "?v=" + new Date().getTime();
+    
+    loader.load(cacheBusterUrl, (gltf) => {
       const model = gltf.scene;
       const bbox = new THREE.Box3().setFromObject(model);
       const center = bbox.getCenter(new THREE.Vector3());
