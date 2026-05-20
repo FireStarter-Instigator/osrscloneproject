@@ -44,7 +44,7 @@ public class FrameExtractor {
         System.out.println("Building base player...");
         ModelLoader modelLoader = new ModelLoader();
         List<ModelDefinition> parts = new ArrayList<>();
-        // loadModelWithGroups(parts, modelLoader, cacheDir, 215); // Arrow removed
+        loadModelWithGroups(parts, modelLoader, cacheDir, 215);
 
         ArchiveData ad3 = findArchive(index2, 3);
         byte[] kitData = Files.readAllBytes(new File(cacheDir, "2/3.dat").toPath());
