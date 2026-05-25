@@ -21,8 +21,13 @@
 <div id="hint">Click to move | AI Skeletal Walk Animation</div>
 <div id="controls" style="pointer-events: auto;">
   <button id="debugToggle" class="btn">Debug: OFF</button>
-  <button id="btnPlayWalk" class="btn" style="margin-left: 5px;">Play Walk (In Place)</button>
-  <div style="margin-top:5px; font-size:10px; color:#aaa;">Speed: <input type="range" id="speed" min="0" max="50" value="15" style="vertical-align:middle;"></div>
+  <button id="btnPlayWalk" class="btn" style="margin-left: 5px;">Test Walk: OFF</button>
+  <button id="btnRun" class="btn" style="margin-left: 5px;">Run Mode: OFF</button>
+  <div style="margin-top:8px; display:flex; gap:5px; border-top:1px solid #555; padding-top:8px;">
+    <button id="btnWalkP1" class="btn active">Walk P1</button>
+    <button id="btnWalkP2" class="btn">Walk P2</button>
+  </div>
+  <button id="btnRampPreview" class="btn" style="margin-top:8px; width:100%;">Ramp Preview (In-Place)</button>
 </div>
 
 <script>
@@ -64,6 +69,20 @@ function init() {
   const targetPos = new THREE.Vector3();
   let isMoving = false;
   let forceWalk = false;
+  let isRunning = false;
+  let runIntensityTimer = 0;
+
+  const presets = {
+    walk: {
+        p1: { speed: 0.27, stride: 1.0, arm: 1.0, offset: 0.0 },
+        p2: { speed: 0.27, stride: 0.98, arm: 1.29, offset: -0.03 }
+    },
+    run: {
+        p1: { speed: 0.21, stride: 1.0, arm: 1.0, offset: -0.34, targetOffset: 0.25 }
+    }
+  };
+  let currentWalkP = 'p1';
+  let currentRunP = 'p1';
 
   let playerModel = null;
   let morphMeshes = [];
@@ -72,7 +91,7 @@ function init() {
     morphMeshes.forEach(mesh => {
       if (isDebug) {
         mesh.material = new THREE.MeshBasicMaterial({ 
-          vertexColors: true, // Restore vertex colors even in debug
+          vertexColors: true, 
           wireframe: true, 
           morphTargets: true 
         });
@@ -133,7 +152,6 @@ function init() {
     });
   }
 
-  // Initial Load - use 819 as the base mesh
   loadModelFile('assets/races/humans/anim_819.gltf');
 
   function moveTo(x, y) {
@@ -180,12 +198,37 @@ function init() {
 
   document.getElementById('btnPlayWalk').onclick = (e) => {
     forceWalk = !forceWalk;
-    e.target.innerText = forceWalk ? "Stop Walk" : "Play Walk (In Place)";
+    e.target.innerText = "Test Walk: " + (forceWalk ? "ON" : "OFF");
     e.target.classList.toggle('active', forceWalk);
   };
 
-  document.getElementById('speed').oninput = (e) => {
-    animSpeed = e.target.value / 100;
+  document.getElementById('btnRun').onclick = (e) => {
+    isRunning = !isRunning;
+    e.target.innerText = "Run Mode: " + (isRunning ? "ON" : "OFF");
+    e.target.classList.toggle('active', isRunning);
+    runIntensityTimer = 0; 
+  };
+
+  document.getElementById('btnRampPreview').onclick = () => {
+    runIntensityTimer = 0;
+    forceWalk = true;
+    isRunning = true;
+    document.getElementById('btnPlayWalk').innerText = "Test Walk: ON";
+    document.getElementById('btnPlayWalk').classList.add('active');
+    document.getElementById('btnRun').innerText = "Run Mode: ON";
+    document.getElementById('btnRun').classList.add('active');
+  };
+
+  document.getElementById('btnWalkP1').onclick = () => {
+    currentWalkP = 'p1';
+    document.getElementById('btnWalkP1').classList.add('active');
+    document.getElementById('btnWalkP2').classList.remove('active');
+  };
+
+  document.getElementById('btnWalkP2').onclick = () => {
+    currentWalkP = 'p2';
+    document.getElementById('btnWalkP2').classList.add('active');
+    document.getElementById('btnWalkP1').classList.remove('active');
   };
 
   let walkWeight = 0; // 0 = Idle, 1 = Full Walk
@@ -193,28 +236,57 @@ function init() {
   function animate() {
     requestAnimationFrame(animate);
     
+    const activeP = isRunning ? presets.run[currentRunP] : presets.walk[currentWalkP];
+    const animSpeed = activeP.speed;
+    const strideScale = activeP.stride;
+    const armScale = activeP.arm;
+    
+    const moveSpeed = isRunning ? 0.3 : 0.15;
+    const runAnimFactor = isRunning ? 1.8 : 1.0; 
+
     if (isMoving) {
       const dir = new THREE.Vector3().subVectors(targetPos, playerPos);
-      if (dir.length() > 0.1) {
-        // Character Forward is +Z, so rotation needs PI offset for lookAt style
+      if (dir.length() > moveSpeed) {
         playerPivot.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI;
-        playerPos.addScaledVector(dir.normalize(), 0.15);
+        playerPos.addScaledVector(dir.normalize(), moveSpeed);
         playerPivot.position.copy(playerPos);
-        walkWeight = Math.min(1, walkWeight + 0.1); // Fade into walk
+        walkWeight = Math.min(1, walkWeight + 0.2);
       } else {
         isMoving = false;
+        walkWeight = 0; 
       }
     }
     
     if (!isMoving && !forceWalk) {
-        walkWeight = Math.max(0, walkWeight - 0.1); // Fade out of walk
+        walkWeight = Math.max(0, walkWeight - 0.2);
     } else if (forceWalk) {
-        walkWeight = Math.min(1, walkWeight + 0.1);
+        walkWeight = Math.min(1, walkWeight + 0.2);
     }
 
-    // Always play the time, but the weight determines the pose
-    animTime += animSpeed;
+    animTime += animSpeed * runAnimFactor;
     
+    let currentRunIntensity = 1.0;
+    let currentOffset = activeP.offset;
+
+    if ((isMoving || forceWalk) && isRunning) {
+        if (runIntensityTimer < 3.0) runIntensityTimer += 1/60; 
+        if (runIntensityTimer < 2.0) {
+            currentRunIntensity = 0.49;
+            currentOffset = activeP.offset;
+        } else if (runIntensityTimer < 3.0) {
+            const alpha = (runIntensityTimer - 2.0);
+            currentRunIntensity = 0.49 + alpha * 0.51; 
+            if (activeP.targetOffset !== undefined) {
+                currentOffset = activeP.offset + alpha * (activeP.targetOffset - activeP.offset);
+            }
+        } else {
+            currentRunIntensity = 1.0;
+            currentOffset = (activeP.targetOffset !== undefined) ? activeP.targetOffset : activeP.offset;
+        }
+    } else {
+        if (!isMoving && !forceWalk) runIntensityTimer = 0;
+    }
+
     if (morphMeshes.length > 0) {
         morphMeshes.forEach(mesh => {
             if (mesh.morphTargetInfluences) {
@@ -225,28 +297,44 @@ function init() {
             const positions = mesh.geometry.attributes.position.array;
             const origPos = mesh.userData.originalPositions;
             
-            // ─── WALK CYCLE ───
             const phase = (animTime * 0.06) % 1.0; 
             const tL = phase;
             const tR = (phase + 0.5) % 1.0;
             
             function getLegAngles(t) {
-                const hip = Math.cos(t * Math.PI * 2) * 0.35; 
-                const knee = t > 0.5 ? Math.sin((t - 0.5) * Math.PI * 2) * -0.9 : 0;
-                const ankle = Math.cos(t * Math.PI * 2) * -0.2;
+                const baseStride = isRunning ? 0.6 : 0.35;
+                const stride = baseStride * strideScale;
+                const lift = (isRunning ? -1.4 : -0.9) * strideScale;
+                const hip = Math.cos(t * Math.PI * 2) * stride; 
+                const knee = t > 0.5 ? Math.sin((t - 0.5) * Math.PI * 2) * lift : 0;
+                const ankle = Math.cos(t * Math.PI * 2) * -0.2 * strideScale;
                 return { hip, knee, ankle };
             }
             
             const lLeg = getLegAngles(tL);
             const rLeg = getLegAngles(tR);
-            const lShoulderAngle = Math.cos(tL * Math.PI * 2) * -0.25;
-            const rShoulderAngle = Math.cos(tR * Math.PI * 2) * -0.25;
-            const lElbowAngle = (Math.sin(tL * Math.PI * 2) + 1.0) * 0.15;
-            const rElbowAngle = (Math.sin(tR * Math.PI * 2) + 1.0) * 0.15;
-            const walkBob = Math.abs(Math.sin(phase * Math.PI * 2)) * 0.04;
 
-            // ─── IDLE POSE (Breathing) ───
-            // Subtle arm sway and breathing bob
+            let lShoulderAngle, rShoulderAngle, lElbowAngle, rElbowAngle;
+
+            if (isRunning) {
+                const poseA = { lS: 0.5, lE: 1.85, rS: -0.96, rE: 1.67 }, poseB = { lS: -1.35, lE: 1.87, rS: 0.5, rE: 2.05 };
+                const t = (Math.cos(phase * Math.PI * 2) + 1) / 2;
+                lShoulderAngle = (poseA.lS * (1 - t) + poseB.lS * t) * armScale * currentRunIntensity + currentOffset;
+                lElbowAngle    = (poseA.lE * (1 - t) + poseB.lE * t) * armScale * currentRunIntensity;
+                rShoulderAngle = (poseA.rS * (1 - t) + poseB.rS * t) * armScale * currentRunIntensity + currentOffset;
+                rElbowAngle    = (poseA.rE * (1 - t) + poseB.rE * t) * armScale * currentRunIntensity;
+            } else {
+                const shoulderSwing = 0.35 * armScale; 
+                lShoulderAngle = (Math.cos(tL * Math.PI * 2) * -shoulderSwing * strideScale) + currentOffset;
+                rShoulderAngle = (Math.cos(tR * Math.PI * 2) * -shoulderSwing * strideScale) + currentOffset;
+                const elbowBase = 0.2, elbowSwing = 0.2; 
+                lElbowAngle = (elbowBase + Math.sin(tL * Math.PI * 2) * elbowSwing) * armScale * strideScale;
+                rElbowAngle = (elbowBase + Math.sin(tR * Math.PI * 2) * elbowSwing) * armScale * strideScale;
+            }
+            
+            const bobHeight = (isRunning ? 0.08 : 0.04) * strideScale;
+            const walkBob = Math.abs(Math.sin(phase * Math.PI * 2)) * bobHeight;
+
             const idleSway = Math.sin(animTime * 0.05) * 0.05;
             const idleBob = Math.sin(animTime * 0.05) * 0.01;
 
@@ -264,34 +352,27 @@ function init() {
             
             for (let i = 0; i < positions.length; i += 3) {
                 const v = new THREE.Vector3(origPos[i], origPos[i+1], origPos[i+2]);
-                const isArm = (Math.abs(v.x) >= 0.15 && v.y < 1.4) || (v.y >= 0.8 && Math.abs(v.x) >= 0.12);
+                const isLeg = (v.y < 0.8 && Math.abs(v.x) < 0.2);
+                const torsoLimit = 0.13 + Math.max(0, (v.y - 0.8) * 0.1); 
+                const isArm = !isLeg && (Math.abs(v.x) >= torsoLimit) && (v.y < 1.4);
                 
                 if (isArm) {
-                    // Blend between walk swing and idle sway
                     const shoulderAngle = (v.x > 0 ? lShoulderAngle : rShoulderAngle) * walkWeight + idleSway * (1 - walkWeight);
                     const elbowAngle = (v.x > 0 ? lElbowAngle : rElbowAngle) * walkWeight + 0.1 * (1 - walkWeight);
-                    
                     const jShoulder = v.x > 0 ? jLShoulder : jRShoulder;
                     const jElbow = v.x > 0 ? jLElbow : jRElbow;
-
                     if (v.y < 1.05) v.sub(jElbow).applyAxisAngle(xAxis, elbowAngle).add(jElbow);
                     v.sub(jShoulder).applyAxisAngle(xAxis, shoulderAngle).add(jShoulder);
-                    
                 } else if (v.y < 0.8) { 
-                    // LEGS: Blend towards neutral stance (0 angles) when idle
                     const leg = v.x > 0 ? lLeg : rLeg;
                     const jAnkle = v.x > 0 ? jLAnkle : jRAnkle;
                     const jKnee = v.x > 0 ? jLKnee : jRKnee;
                     const jHip = v.x > 0 ? jLHip : jRHip;
-
                     if (v.y < 0.18) v.sub(jAnkle).applyAxisAngle(xAxis, leg.ankle * walkWeight).add(jAnkle);
                     if (v.y < 0.42) v.sub(jKnee).applyAxisAngle(xAxis, leg.knee * walkWeight).add(jKnee);
                     v.sub(jHip).applyAxisAngle(xAxis, leg.hip * walkWeight).add(jHip);
                 }
-                
-                // Vertical bob blending
                 v.y += (walkBob * walkWeight) + (idleBob * (1 - walkWeight));
-                
                 positions[i] = v.x; positions[i+1] = v.y; positions[i+2] = v.z;
             }
             mesh.geometry.attributes.position.needsUpdate = true;
