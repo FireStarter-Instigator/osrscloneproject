@@ -1,0 +1,41 @@
+[
+  {
+    "lHip": 1,
+    "lKnee": -5,
+    "lAnkle": 0,
+    "rHip": 0,
+    "rKnee": 0,
+    "rAnkle": 0,
+    "lShldr": -124,
+    "lElbow": 149,
+    "rShldr": -96,
+    "rElbow": 167,
+    "bob": -3
+  },
+  {
+    "lHip": 1,
+    "lKnee": -5,
+    "lAnkle": 0,
+    "rHip": 0,
+    "rKnee": 0,
+    "rAnkle": 0,
+    "lShldr": 50,
+    "lElbow": 185,
+    "rShldr": -96,
+    "rElbow": 167,
+    "bob": -3
+  },
+  {
+    "lHip": 1,
+    "lKnee": -5,
+    "lAnkle": 0,
+    "rHip": 0,
+    "rKnee": 0,
+    "rAnkle": 0,
+    "lShldr": -135,
+    "lElbow": 187,
+    "rShldr": 50,
+    "rElbow": 205,
+    "bob": -8
+  }
+]
