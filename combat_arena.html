@@ -18,12 +18,12 @@ canvas { display:block; touch-action:none; }
 #combatPanel .cbtn { background:#3a2a1a; border:2px solid #a80; color:#fc0; padding:8px 16px; cursor:pointer; border-radius:5px; font-family:monospace; font-size:13px; font-weight:bold; min-width:80px; }
 #combatPanel .cbtn:hover { background:#5a3a1a; }
 #combatPanel .cbtn:active { background:#7a4a2a; }
-#targetHP { position:absolute; top:50px; left:50%; transform:translateX(-50%); z-index:100; pointer-events:none; text-align:center; }
-#targetHP .name { color:#ff0; font-size:14px; font-weight:bold; font-family:monospace; text-shadow:1px 1px 2px #000; }
-#targetHP .bar-bg { width:200px; height:20px; background:#300; border:2px solid #000; border-radius:2px; margin:4px auto; position:relative; }
-#targetHP .bar-fill { height:100%; background:#0a0; border-radius:1px; transition:width 0.3s; }
-#targetHP .bar-text { position:absolute; top:0; left:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:#fff; font-size:11px; font-family:monospace; font-weight:bold; text-shadow:1px 1px 1px #000; }
-#targetHP .level { color:#aaa; font-size:11px; font-family:monospace; }
+.overhead-bar { position:absolute; z-index:150; pointer-events:none; text-align:center; }
+.overhead-bar .oh-name { color:#ff0; font-size:11px; font-weight:bold; font-family:monospace; text-shadow:1px 1px 2px #000; }
+.overhead-bar .oh-level { color:#aaa; font-size:9px; font-family:monospace; }
+.overhead-bar .oh-bg { width:120px; height:14px; background:#300; border:2px solid #000; border-radius:2px; margin:2px auto; position:relative; }
+.overhead-bar .oh-fill { height:100%; background:#0a0; border-radius:1px; transition:width 0.3s; }
+.overhead-bar .oh-text { position:absolute; top:0; left:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:#fff; font-size:9px; font-family:monospace; font-weight:bold; text-shadow:1px 1px 1px #000; }
 .hitsplat { position:absolute; z-index:200; pointer-events:none; width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:bold; font-family:monospace; color:#fff; text-shadow:1px 1px 1px #000; animation: splatAnim 1.2s forwards; border:2px solid rgba(0,0,0,0.5); }
 @keyframes splatAnim { 0%{opacity:1;transform:translateY(0) scale(1.3);} 20%{transform:translateY(-10px) scale(1);} 80%{opacity:1;} 100%{opacity:0;transform:translateY(-30px);} }
 .splat-blue { background:radial-gradient(circle,#4488ff,#0044aa); }
@@ -39,10 +39,15 @@ canvas { display:block; touch-action:none; }
 <div id="hud">Initializing...</div>
 <div id="hint">Left-click: Move | Right-drag: Camera | Scroll: Zoom | Combat Arena</div>
 
-<div id="targetHP" style="display:none;">
-  <div class="name" id="targetName">Cow</div>
-  <div class="level" id="targetLevel">Level 2 | Combat</div>
-  <div class="bar-bg"><div class="bar-fill" id="hpFill" style="width:100%"></div><div class="bar-text" id="hpText">999/999</div></div>
+<div id="cowOverhead" class="overhead-bar" style="display:none;">
+  <div class="oh-name">Cow</div>
+  <div class="oh-level">Level 2</div>
+  <div class="oh-bg"><div class="oh-fill" id="cowHpFill" style="width:100%"></div><div class="oh-text" id="cowHpText">999/999</div></div>
+</div>
+<div id="playerOverhead" class="overhead-bar" style="display:none;">
+  <div class="oh-name" id="playerRaceName">Human</div>
+  <div class="oh-level">Level 3</div>
+  <div class="oh-bg"><div class="oh-fill" id="playerHpFill" style="width:100%"></div><div class="oh-text" id="playerHpText">99/99</div></div>
 </div>
 
 <div id="controls">
@@ -79,7 +84,8 @@ canvas { display:block; touch-action:none; }
 
 <script>
 const TICK_MS = 600;
-const ATTACK_TICKS = 3;
+const ATTACK_TICKS = 3;  // player attacks every 1800ms (3 ticks)
+const COW_ATTACK_TICKS = 4; // cow attacks every 2400ms (~2200ms rounded to ticks)
 const COW_MAX_HP = 999;
 const PLAYER_MAX_HP = 99;
 const HIT_CHANCE = 0.10;
@@ -94,6 +100,7 @@ const RACE_MODELS = {
   elf:   'assets/races/elves/elf_alt.gltf',
   goblin:'assets/races/goblins/goblin_alt.gltf'
 };
+const RACE_Y_OFFSETS = { human: -57, dwarf: 0, elf: 0, goblin: 0 };
 const COW_MODEL = 'assets/races/npcs/cow_alt.gltf';
 
 let currentRace = 'human';
@@ -107,7 +114,7 @@ let animState = 'idle';
 let animTimer = 0;
 let playerModel = null, cowModel = null, cowPivot = null;
 let morphMeshes = [], cowMeshes = [];
-let yOffset = 0; // player Y offset slider
+let yOffset = -0.57; // default for human (slider units / 100)
 
 // Run intensity ramp (from development branch)
 let runIntensityTimer = 0;
@@ -222,6 +229,17 @@ function init() {
   function loadPlayerRace(race) {
     clearPivot(playerPivot);
     morphMeshes = [];
+    const defY = RACE_Y_OFFSETS[race] || 0;
+    yOffset = defY / 100;
+    const slider = document.getElementById('yOffsetSlider');
+    if (slider) {
+      slider.value = defY;
+      document.getElementById('yOffsetVal').innerText = defY;
+    }
+    const ohName = document.getElementById('playerRaceName');
+    if (ohName) {
+      ohName.innerText = race.charAt(0).toUpperCase() + race.slice(1);
+    }
     loadModel(RACE_MODELS[race], playerPivot, (group, model) => {
       playerModel = group;
       model.traverse(ch => { if(ch.isMesh) morphMeshes.push(ch); });
@@ -274,7 +292,8 @@ function init() {
     playerHP = PLAYER_MAX_HP;
     lastAttackTick = -999;
     lastCowAttackTick = -999;
-    document.getElementById('targetHP').style.display = 'block';
+    document.getElementById('cowOverhead').style.display = 'block';
+    document.getElementById('playerOverhead').style.display = 'block';
     document.getElementById('combatPanel').style.display = 'flex';
     document.getElementById('btnFight').style.display = 'none';
     document.getElementById('btnStopFight').style.display = 'block';
@@ -283,17 +302,31 @@ function init() {
 
   function stopCombat() {
     inCombat = false;
-    document.getElementById('targetHP').style.display = 'none';
+    document.getElementById('cowOverhead').style.display = 'none';
+    document.getElementById('playerOverhead').style.display = 'none';
     document.getElementById('combatPanel').style.display = 'none';
     document.getElementById('btnFight').style.display = 'block';
     document.getElementById('btnStopFight').style.display = 'none';
   }
 
   function updateHPBar() {
-    const pct = Math.max(0, cowHP/COW_MAX_HP*100);
-    document.getElementById('hpFill').style.width = pct+'%';
-    document.getElementById('hpFill').style.background = pct>50?'#0a0':pct>25?'#aa0':'#a00';
-    document.getElementById('hpText').innerText = cowHP+'/'+COW_MAX_HP + ' | You: '+playerHP+'/'+PLAYER_MAX_HP;
+    const cowPct = Math.max(0, cowHP/COW_MAX_HP*100);
+    const cowFill = document.getElementById('cowHpFill');
+    if (cowFill) {
+      cowFill.style.width = cowPct+'%';
+      cowFill.style.background = cowPct>50?'#0a0':cowPct>25?'#aa0':'#a00';
+    }
+    const cowText = document.getElementById('cowHpText');
+    if (cowText) cowText.innerText = cowHP+'/'+COW_MAX_HP;
+
+    const playPct = Math.max(0, playerHP/PLAYER_MAX_HP*100);
+    const playFill = document.getElementById('playerHpFill');
+    if (playFill) {
+      playFill.style.width = playPct+'%';
+      playFill.style.background = playPct>50?'#0a0':playPct>25?'#aa0':'#a00';
+    }
+    const playText = document.getElementById('playerHpText');
+    if (playText) playText.innerText = playerHP+'/'+PLAYER_MAX_HP;
   }
 
   function showHitsplat(damage, type, onPlayer) {
@@ -318,7 +351,7 @@ function init() {
   }
 
   function doAttack() {
-    if (!inCombat || cowHP <= 0) return;
+    if (!inCombat || cowHP <= 0 || playerHP <= 0) return;
     if (getDistToCow() > ATTACK_RANGE) return; // must be near cow
     animState = 'punch';
     animTimer = 0;
@@ -449,16 +482,23 @@ function init() {
       tickAccum -= TICK_MS;
       tickCount++;
       document.getElementById('tickCounter').innerText = 'Tick: '+tickCount;
-      // Player auto-attack every ATTACK_TICKS
+      // Player auto-attack every ATTACK_TICKS (3 ticks = 1800ms)
       if (inCombat && cowHP > 0 && playerHP > 0 && (tickCount - lastAttackTick) >= ATTACK_TICKS) {
         lastAttackTick = tickCount;
         doAttack();
       }
-      // Cow attacks back every ATTACK_TICKS (offset by 1 tick)
-      if (inCombat && cowHP > 0 && playerHP > 0 && (tickCount - lastCowAttackTick) >= ATTACK_TICKS) {
-        lastCowAttackTick = tickCount;
+    }
+
+    // Cow attack timer (2200ms intervals)
+    if (inCombat && cowHP > 0 && playerHP > 0) {
+      if (lastCowAttackTick === -999) lastCowAttackTick = 0;
+      lastCowAttackTick += dt;
+      if (lastCowAttackTick >= 2200) {
+        lastCowAttackTick -= 2200;
         doCowAttack();
       }
+    } else {
+      lastCowAttackTick = -999;
     }
 
     // Fear update
@@ -475,8 +515,8 @@ function init() {
       }
     }
 
-    // Movement
-    const moveSpeed = (isRunning || isFeared) ? 0.3 : 0.15;
+    // Movement (Slower literal travel through space: walk=0.07, run=0.14)
+    const moveSpeed = (isRunning || isFeared) ? 0.14 : 0.07;
     if (isMoving) {
       const dir = new THREE.Vector3().subVectors(targetPos, playerPos);
       if (dir.length() > moveSpeed) {
@@ -628,6 +668,34 @@ function init() {
     const tz = playerPos.z + Math.cos(camAngle)*Math.cos(camPitch)*camDist;
     camera.position.set(tx, ty, tz);
     camera.lookAt(playerPos.x, playerPos.y+yOffset+1, playerPos.z);
+
+    // Position Overhead HP Bars
+    if (inCombat) {
+      // Cow
+      const cowWorldPos = new THREE.Vector3();
+      cowPivot.getWorldPosition(cowWorldPos);
+      cowWorldPos.y += 1.8;
+      const cowScreen = cowWorldPos.clone().project(camera);
+      const cowX = (cowScreen.x*0.5+0.5)*window.innerWidth;
+      const cowY = (-cowScreen.y*0.5+0.5)*window.innerHeight;
+      const cowEl = document.getElementById('cowOverhead');
+      if (cowEl) {
+        cowEl.style.left = (cowX - 60) + 'px';
+        cowEl.style.top = (cowY - 45) + 'px';
+      }
+
+      // Player
+      const playWorldPos = playerPos.clone();
+      playWorldPos.y += yOffset + 2.3;
+      const playScreen = playWorldPos.clone().project(camera);
+      const playX = (playScreen.x*0.5+0.5)*window.innerWidth;
+      const playY = (-playScreen.y*0.5+0.5)*window.innerHeight;
+      const playEl = document.getElementById('playerOverhead');
+      if (playEl) {
+        playEl.style.left = (playX - 60) + 'px';
+        playEl.style.top = (playY - 45) + 'px';
+      }
+    }
 
     // HUD
     const hudEl = document.getElementById('hud');
