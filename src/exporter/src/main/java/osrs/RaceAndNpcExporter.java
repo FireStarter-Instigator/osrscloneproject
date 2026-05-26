@@ -38,15 +38,15 @@ public class RaceAndNpcExporter {
     private static final Map<String, int[]> NPC_MODEL_IDS = new LinkedHashMap<>();
     
     static {
-        // These are known model IDs from OSRS NPCs
-        // Dwarf models (NPC 291 - Dwarf)
-        NPC_MODEL_IDS.put("dwarf", new int[]{3398, 250}); // dwarf body models
-        // Elf models (NPC 2364 - Elf)  
-        NPC_MODEL_IDS.put("elf", new int[]{20872, 20845}); // elf warrior models
-        // Goblin models (NPC 3029 - Goblin)
-        NPC_MODEL_IDS.put("goblin", new int[]{28843, 28839}); // goblin models
-        // Cow models (NPC 2790 - Cow)
-        NPC_MODEL_IDS.put("cow", new int[]{2807}); // cow model
+        // Real model IDs from NPC definitions (discovered via opcode 61 decoding)
+        // Dwarf models (NPC 290 - basic Dwarf, combat 10)
+        NPC_MODEL_IDS.put("dwarf", new int[]{2970, 2981, 2979, 2983, 2985, 2990});
+        // Elf models (NPC 5293 - Elf Warrior, combat 108)
+        NPC_MODEL_IDS.put("elf", new int[]{38115, 38071, 38087, 38121, 38055, 38045, 38292, 38297});
+        // Goblin models (NPC 3029 - Goblin, combat 2)
+        NPC_MODEL_IDS.put("goblin", new int[]{24455, 24485, 24431, 24472, 24441, 24448});
+        // Cow models (NPC 2790 - Cow, combat 2)
+        NPC_MODEL_IDS.put("cow", new int[]{23889});
     }
     
     public static void main(String[] args) throws Exception {

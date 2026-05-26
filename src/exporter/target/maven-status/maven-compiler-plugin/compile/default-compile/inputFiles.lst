@@ -1,8 +1,12 @@
+/home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/IndexDiagnostics.java
 /home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/FrameFinder.java
 /home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/ModelInspector.java
 /home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/ArrowFinder.java
 /home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/ConfigTypeInfo.java
+/home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/NpcModelFinder.java
 /home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/GlobalArrowScanner.java
+/home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/NpcScanner.java
+/home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/RaceAndNpcExporter.java
 /home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/AnimationExporter.java
 /home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/FrameExtractor.java
 /home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/OsrsModelExporter.java
@@ -11,3 +15,7 @@
 /home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/SkeletonInspector.java
 /home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/FrameDebugger.java
 /home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/SequenceInfo.java
+/home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/NpcOpcode61Scanner.java
+/home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/NpcModelScanner.java
+/home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/NpcOpcodeDebugger.java
+/home/ubuntu/Music/osrscloneproject/src/exporter/src/main/java/osrs/NpcOpcode61DetailScanner.java

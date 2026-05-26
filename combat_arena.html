@@ -55,6 +55,9 @@ canvas { display:block; touch-action:none; }
   </div>
   <div class="section-title">Movement</div>
   <button id="btnRun" class="btn">Run: OFF</button>
+  <div class="section-title">Y Offset</div>
+  <input type="range" id="yOffsetSlider" min="-200" max="200" value="0" style="width:100%;">
+  <span style="font-size:10px;color:#aaa;">Y: <b id="yOffsetVal">0</b></span>
   <div class="section-title">Combat</div>
   <button id="btnFight" class="btn" style="background:#600;border-color:#a00;color:#faa;">Attack Cow</button>
   <button id="btnStopFight" class="btn" style="display:none;background:#660;border-color:#aa0;color:#ffa;">Stop Fighting</button>
@@ -78,8 +81,12 @@ canvas { display:block; touch-action:none; }
 const TICK_MS = 600;
 const ATTACK_TICKS = 3;
 const COW_MAX_HP = 999;
+const PLAYER_MAX_HP = 99;
 const HIT_CHANCE = 0.10;
 const MAX_HIT = 1;
+const COW_HIT_CHANCE = 0.01;
+const COW_MAX_HIT = 1;
+const ATTACK_RANGE = 3.0; // must be within 3 units to attack
 
 const RACE_MODELS = {
   human: 'assets/races/humans/anim_819.gltf',
@@ -91,19 +98,25 @@ const COW_MODEL = 'assets/races/npcs/cow_alt.gltf';
 
 let currentRace = 'human';
 let cowHP = COW_MAX_HP;
+let playerHP = PLAYER_MAX_HP;
 let inCombat = false;
 let tickCount = 0;
 let lastAttackTick = -999;
+let lastCowAttackTick = -999;
 let animState = 'idle';
 let animTimer = 0;
 let playerModel = null, cowModel = null, cowPivot = null;
 let morphMeshes = [], cowMeshes = [];
+let yOffset = 0; // player Y offset slider
+
+// Run intensity ramp (from development branch)
+let runIntensityTimer = 0;
 
 // Fear/Flee state
 let isFeared = false;
 let fearTimer = 0;
-let fearDuration = 5.0; // seconds
-let fearDirChangeInterval = 0.4; // change direction every 0.4s
+let fearDuration = 5.0;
+let fearDirChangeInterval = 0.4;
 let fearDirTimer = 0;
 let fearTarget = new THREE.Vector3();
 
@@ -239,10 +252,28 @@ function init() {
   });
 
   // Combat
+  function getDistToCow() {
+    const cowPos = new THREE.Vector3();
+    cowPivot.getWorldPosition(cowPos);
+    return playerPos.distanceTo(cowPos);
+  }
+
   function startCombat() {
+    if (getDistToCow() > ATTACK_RANGE) {
+      // Walk to cow first
+      const cowPos = new THREE.Vector3();
+      cowPivot.getWorldPosition(cowPos);
+      targetPos.copy(cowPos);
+      isMoving = true;
+      // Retry after arriving
+      setTimeout(() => { if (getDistToCow() <= ATTACK_RANGE+1) startCombat(); }, 2000);
+      return;
+    }
     inCombat = true;
     cowHP = COW_MAX_HP;
+    playerHP = PLAYER_MAX_HP;
     lastAttackTick = -999;
+    lastCowAttackTick = -999;
     document.getElementById('targetHP').style.display = 'block';
     document.getElementById('combatPanel').style.display = 'flex';
     document.getElementById('btnFight').style.display = 'none';
@@ -262,18 +293,22 @@ function init() {
     const pct = Math.max(0, cowHP/COW_MAX_HP*100);
     document.getElementById('hpFill').style.width = pct+'%';
     document.getElementById('hpFill').style.background = pct>50?'#0a0':pct>25?'#aa0':'#a00';
-    document.getElementById('hpText').innerText = cowHP+'/'+COW_MAX_HP;
+    document.getElementById('hpText').innerText = cowHP+'/'+COW_MAX_HP + ' | You: '+playerHP+'/'+PLAYER_MAX_HP;
   }
 
-  function showHitsplat(damage, type) {
+  function showHitsplat(damage, type, onPlayer) {
     const el = document.createElement('div');
     el.className = 'hitsplat splat-' + type;
     el.innerText = damage;
-    // Position near cow model (project 3D to screen)
-    const cowWorldPos = new THREE.Vector3();
-    cowPivot.getWorldPosition(cowWorldPos);
-    cowWorldPos.y += 1.5;
-    const screenPos = cowWorldPos.clone().project(camera);
+    const worldPos = new THREE.Vector3();
+    if (onPlayer) {
+      worldPos.copy(playerPos);
+      worldPos.y += 2.0;
+    } else {
+      cowPivot.getWorldPosition(worldPos);
+      worldPos.y += 1.5;
+    }
+    const screenPos = worldPos.clone().project(camera);
     const x = (screenPos.x*0.5+0.5)*window.innerWidth;
     const y = (-screenPos.y*0.5+0.5)*window.innerHeight;
     el.style.left = (x-14+Math.random()*20-10)+'px';
@@ -284,22 +319,41 @@ function init() {
 
   function doAttack() {
     if (!inCombat || cowHP <= 0) return;
+    if (getDistToCow() > ATTACK_RANGE) return; // must be near cow
     animState = 'punch';
     animTimer = 0;
     const hit = Math.random() < HIT_CHANCE;
     const damage = hit ? MAX_HIT : 0;
     if (hit) {
       cowHP = Math.max(0, cowHP - damage);
-      showHitsplat(damage, 'red');
+      showHitsplat(damage, 'red', false);
     } else {
-      showHitsplat(0, 'blue');
+      showHitsplat(0, 'blue', false);
     }
     updateHPBar();
     if (cowHP <= 0) {
       setTimeout(() => {
-        showHitsplat('☠️', 'red');
-        setTimeout(() => { cowHP = COW_MAX_HP; updateHPBar(); }, 3000);
+        showHitsplat('☠️', 'red', false);
+        setTimeout(() => { cowHP = COW_MAX_HP; playerHP = PLAYER_MAX_HP; updateHPBar(); }, 3000);
       }, 300);
+    }
+  }
+
+  function doCowAttack() {
+    if (!inCombat || cowHP <= 0 || playerHP <= 0) return;
+    if (getDistToCow() > ATTACK_RANGE) return;
+    const hit = Math.random() < COW_HIT_CHANCE;
+    const damage = hit ? COW_MAX_HIT : 0;
+    if (hit) {
+      playerHP = Math.max(0, playerHP - damage);
+      showHitsplat(damage, 'red', true);
+    } else {
+      showHitsplat(0, 'blue', true);
+    }
+    updateHPBar();
+    if (playerHP <= 0) {
+      showHitsplat('☠️', 'red', true);
+      setTimeout(() => { playerHP = PLAYER_MAX_HP; cowHP = COW_MAX_HP; stopCombat(); updateHPBar(); }, 3000);
     }
   }
 
@@ -333,8 +387,13 @@ function init() {
 
   document.getElementById('btnRun').onclick = e => {
     isRunning = !isRunning;
+    runIntensityTimer = 0;
     e.target.innerText = 'Run: '+(isRunning?'ON':'OFF');
     e.target.classList.toggle('active', isRunning);
+  };
+  document.getElementById('yOffsetSlider').oninput = e => {
+    yOffset = parseFloat(e.target.value) / 100;
+    document.getElementById('yOffsetVal').innerText = e.target.value;
   };
   document.getElementById('debugToggle').onclick = e => {
     isDebug = !isDebug;
@@ -390,10 +449,15 @@ function init() {
       tickAccum -= TICK_MS;
       tickCount++;
       document.getElementById('tickCounter').innerText = 'Tick: '+tickCount;
-      // Auto-attack every ATTACK_TICKS
-      if (inCombat && cowHP > 0 && (tickCount - lastAttackTick) >= ATTACK_TICKS) {
+      // Player auto-attack every ATTACK_TICKS
+      if (inCombat && cowHP > 0 && playerHP > 0 && (tickCount - lastAttackTick) >= ATTACK_TICKS) {
         lastAttackTick = tickCount;
         doAttack();
+      }
+      // Cow attacks back every ATTACK_TICKS (offset by 1 tick)
+      if (inCombat && cowHP > 0 && playerHP > 0 && (tickCount - lastCowAttackTick) >= ATTACK_TICKS) {
+        lastCowAttackTick = tickCount;
+        doCowAttack();
       }
     }
 
@@ -418,15 +482,31 @@ function init() {
       if (dir.length() > moveSpeed) {
         playerPivot.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI;
         playerPos.addScaledVector(dir.normalize(), moveSpeed);
-        playerPivot.position.copy(playerPos);
-        walkWeight = Math.min(1, walkWeight+0.15);
+        playerPivot.position.set(playerPos.x, playerPos.y + yOffset, playerPos.z);
+        walkWeight = Math.min(1, walkWeight+0.2);
       } else { isMoving=false; walkWeight=0; }
-    } else { walkWeight = Math.max(0, walkWeight-0.15); }
+    } else { walkWeight = Math.max(0, walkWeight-0.2); }
+    if (!isMoving) playerPivot.position.set(playerPos.x, playerPos.y + yOffset, playerPos.z);
 
     // Animation
     const ap = isRunning ? presets.run : presets.walk;
     const runF = isRunning ? 1.8 : 1.0;
     animTime += ap.speed * runF;
+
+    // Run intensity ramp (from development branch)
+    let currentRunIntensity = 1.0;
+    if ((isMoving || isFeared) && isRunning) {
+      if (runIntensityTimer < 3.0) runIntensityTimer += 1/60;
+      if (runIntensityTimer < 2.0) {
+        currentRunIntensity = 0.49;
+      } else if (runIntensityTimer < 3.0) {
+        currentRunIntensity = 0.49 + (runIntensityTimer - 2.0) * 0.51;
+      } else {
+        currentRunIntensity = 1.0;
+      }
+    } else {
+      if (!isMoving && !isFeared) runIntensityTimer = 0;
+    }
 
     // Punch/Block animation timer
     if (animState !== 'idle') {
@@ -442,20 +522,51 @@ function init() {
         const orig = mesh.userData.originalPositions;
         const phase = (animTime*0.06)%1.0;
         const tL=phase, tR=(phase+0.5)%1.0;
-        const baseStride = isRunning?0.6:0.35;
         const xAxis = new THREE.Vector3(1,0,0);
-        const bobH = (isRunning?0.08:0.04);
+        const zAxis = new THREE.Vector3(0,0,1);
+
+        // Leg angles (with run intensity)
+        function getLegAngles(t) {
+          const baseStride = isRunning ? 0.6 : 0.35;
+          const stride = baseStride * currentRunIntensity;
+          const lift = (isRunning ? -1.4 : -0.9) * currentRunIntensity;
+          const hip = Math.cos(t*Math.PI*2) * stride;
+          const knee = t > 0.5 ? Math.sin((t-0.5)*Math.PI*2) * lift : 0;
+          return { hip, knee };
+        }
+        const lLeg = getLegAngles(tL), rLeg = getLegAngles(tR);
+
+        // Arm angles (with run intensity + run pose from development branch)
+        let lShoulderAngle, rShoulderAngle, lElbowAngle, rElbowAngle;
+        if (isRunning) {
+          const poseA = {lS:0.5,lE:1.85,rS:-0.96,rE:1.67};
+          const poseB = {lS:-1.35,lE:1.87,rS:0.5,rE:2.05};
+          const t = (Math.cos(phase*Math.PI*2)+1)/2;
+          lShoulderAngle = (poseA.lS*(1-t)+poseB.lS*t) * currentRunIntensity;
+          lElbowAngle    = (poseA.lE*(1-t)+poseB.lE*t) * currentRunIntensity;
+          rShoulderAngle = (poseA.rS*(1-t)+poseB.rS*t) * currentRunIntensity;
+          rElbowAngle    = (poseA.rE*(1-t)+poseB.rE*t) * currentRunIntensity;
+        } else {
+          lShoulderAngle = Math.cos(tL*Math.PI*2)*-0.35;
+          rShoulderAngle = Math.cos(tR*Math.PI*2)*-0.35;
+          lElbowAngle = 0.2+Math.sin(tL*Math.PI*2)*0.2;
+          rElbowAngle = 0.2+Math.sin(tR*Math.PI*2)*0.2;
+        }
+
+        const bobH = (isRunning?0.08:0.04) * currentRunIntensity;
         const walkBob = Math.abs(Math.sin(phase*Math.PI*2))*bobH;
         const idleSway = Math.sin(animTime*0.05)*0.05;
         const idleBob = Math.sin(animTime*0.05)*0.01;
 
-        // Punch animation offsets
+        // Punch/Block
         let punchF = 0, blockF = 0;
         if (animState==='punch') punchF = Math.sin(animTimer/0.6*Math.PI);
         if (animState==='block') blockF = Math.sin(animTimer/0.6*Math.PI)*0.5+0.5;
 
-        // Z-axis for forward/back swing (model faces along Z)
-        const zAxis = new THREE.Vector3(0, 0, 1);
+        const jLShoulder = new THREE.Vector3(0.2,1.25,0), jRShoulder = new THREE.Vector3(-0.2,1.25,0);
+        const jLElbow = new THREE.Vector3(0.2,1.05,0), jRElbow = new THREE.Vector3(-0.2,1.05,0);
+        const jLHip = new THREE.Vector3(0.12,0.8,0), jRHip = new THREE.Vector3(-0.12,0.8,0);
+        const jLKnee = new THREE.Vector3(0.12,0.4,0), jRKnee = new THREE.Vector3(-0.12,0.4,0);
 
         for (let i=0; i<pos.length; i+=3) {
           const v = new THREE.Vector3(orig[i],orig[i+1],orig[i+2]);
@@ -464,33 +575,28 @@ function init() {
           const isArm = !isLeg && Math.abs(v.x)>=tLim && v.y<1.4;
 
           if (isArm) {
-            const side = v.x>0?1:-1;
-            const t = side>0?tL:tR;
-            let sAngle = Math.cos(t*Math.PI*2)*-0.35*walkWeight + idleSway*(1-walkWeight);
-            let eAngle = (0.2+Math.sin(t*Math.PI*2)*0.2)*walkWeight + 0.1*(1-walkWeight);
-            // Punch/Block use Z-axis so the fist goes FORWARD not backward
-            let punchShoulder = 0, punchElbow = 0;
-            // Punch: right arm swings forward on Z
-            if (animState==='punch' && side<0) { punchShoulder = punchF*1.2; punchElbow = punchF*0.8; }
-            // Block: both arms raise up and forward
-            if (animState==='block') { punchShoulder = blockF*0.6; punchElbow = blockF*1.0; sAngle -= blockF*0.4; }
-            const jS = new THREE.Vector3(side*0.2, 1.25, 0);
-            const jE = new THREE.Vector3(side*0.2, 1.05, 0);
+            const left = v.x > 0;
+            let sA = (left ? lShoulderAngle : rShoulderAngle) * walkWeight + idleSway * (1-walkWeight);
+            let eA = (left ? lElbowAngle : rElbowAngle) * walkWeight + 0.1 * (1-walkWeight);
+            // Punch: right arm forward on Z axis
+            let pS = 0, pE = 0;
+            if (animState==='punch' && !left) { pS = punchF*1.2; pE = punchF*0.8; }
+            if (animState==='block') { pS = blockF*0.6; pE = blockF*1.0; sA -= blockF*0.4; }
+            const jS = left ? jLShoulder : jRShoulder;
+            const jE = left ? jLElbow : jRElbow;
             if (v.y<1.05) {
-              v.sub(jE).applyAxisAngle(xAxis, eAngle).add(jE);
-              if (punchElbow !== 0) v.sub(jE).applyAxisAngle(zAxis, side*punchElbow).add(jE);
+              v.sub(jE).applyAxisAngle(xAxis, eA).add(jE);
+              if (pE!==0) { const side = left?1:-1; v.sub(jE).applyAxisAngle(zAxis, side*pE).add(jE); }
             }
-            v.sub(jS).applyAxisAngle(xAxis, sAngle).add(jS);
-            if (punchShoulder !== 0) v.sub(jS).applyAxisAngle(zAxis, side*punchShoulder).add(jS);
+            v.sub(jS).applyAxisAngle(xAxis, sA).add(jS);
+            if (pS!==0) { const side = left?1:-1; v.sub(jS).applyAxisAngle(zAxis, side*pS).add(jS); }
           } else if (v.y<0.8) {
-            const side = v.x>0?1:-1;
-            const t = side>0?tL:tR;
-            const hip = Math.cos(t*Math.PI*2)*baseStride;
-            const knee = t>0.5?Math.sin((t-0.5)*Math.PI*2)*(-0.9):0;
-            const jH = new THREE.Vector3(side*0.12,0.8,0);
-            const jK = new THREE.Vector3(side*0.12,0.4,0);
-            if (v.y<0.42) v.sub(jK).applyAxisAngle(xAxis,knee*walkWeight).add(jK);
-            v.sub(jH).applyAxisAngle(xAxis,hip*walkWeight).add(jH);
+            const left = v.x > 0;
+            const leg = left ? lLeg : rLeg;
+            const jH = left ? jLHip : jRHip;
+            const jK = left ? jLKnee : jRKnee;
+            if (v.y<0.42) v.sub(jK).applyAxisAngle(xAxis, leg.knee*walkWeight).add(jK);
+            v.sub(jH).applyAxisAngle(xAxis, leg.hip*walkWeight).add(jH);
           }
           v.y += walkBob*walkWeight + idleBob*(1-walkWeight);
           pos[i]=v.x; pos[i+1]=v.y; pos[i+2]=v.z;
@@ -518,15 +624,16 @@ function init() {
 
     // Camera
     const tx = playerPos.x + Math.sin(camAngle)*Math.cos(camPitch)*camDist;
-    const ty = playerPos.y + Math.sin(camPitch)*camDist;
+    const ty = playerPos.y + yOffset + Math.sin(camPitch)*camDist;
     const tz = playerPos.z + Math.cos(camAngle)*Math.cos(camPitch)*camDist;
     camera.position.set(tx, ty, tz);
-    camera.lookAt(playerPos.x, playerPos.y+1, playerPos.z);
+    camera.lookAt(playerPos.x, playerPos.y+yOffset+1, playerPos.z);
 
     // HUD
     const hudEl = document.getElementById('hud');
     const fearStr = isFeared ? `\nFEARED! ${(fearDuration-fearTimer).toFixed(1)}s` : '';
-    hudEl.innerText = `Race: ${currentRace}\nTile: (${Math.round(playerPos.x)}, ${Math.round(playerPos.z)})\nCombat: ${inCombat?'FIGHTING':'Idle'}\nTick: ${tickCount} (${TICK_MS}ms)${fearStr}`;
+    const hpStr = inCombat ? `\nHP: ${playerHP}/${PLAYER_MAX_HP}` : '';
+    hudEl.innerText = `Race: ${currentRace}\nTile: (${Math.round(playerPos.x)}, ${Math.round(playerPos.z)})\nCombat: ${inCombat?'FIGHTING':'Idle'}\nTick: ${tickCount} (${TICK_MS}ms)${hpStr}${fearStr}`;
 
     renderer.render(scene, camera);
   }
@@ -536,3 +643,4 @@ window.onload = init;
 </script>
 </body>
 </html>
+
