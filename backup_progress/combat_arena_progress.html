@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>OSRS Combat Arena - Race Selector</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#111; color:#eee; font-family:'RuneScape','Helvetica',monospace; overflow:hidden; }
+canvas { display:block; touch-action:none; }
+#hud { position:absolute; top:10px; left:10px; background:rgba(0,0,0,0.7); padding:12px; border-radius:5px; pointer-events:none; white-space:pre-wrap; font-size:12px; border:1px solid #555; z-index:10; }
+#hint { position:absolute; bottom:10px; width:100%; text-align:center; pointer-events:none; color:#888; font-size:11px; z-index:10; }
+#controls { position:absolute; top:10px; right:10px; background:rgba(0,0,0,0.75); padding:12px; border-radius:8px; z-index:100; border:1px solid #555; width:200px; }
+.btn { background:#3a3a2a; border:1px solid #666; color:#ff0; padding:6px 10px; cursor:pointer; border-radius:3px; font-family:monospace; font-size:11px; margin-bottom:4px; display:block; width:100%; text-align:center; }
+.btn:hover { background:#555; }
+.active { background:#4CAF50!important; color:#fff!important; border-color:#6d6!important; }
+.section-title { color:#ff0; font-size:10px; text-transform:uppercase; margin:8px 0 4px; border-bottom:1px solid #444; padding-bottom:2px; }
+#combatPanel { position:absolute; bottom:60px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.85); padding:10px 20px; border-radius:8px; border:2px solid #555; z-index:100; display:flex; gap:8px; align-items:center; }
+#combatPanel .cbtn { background:#3a2a1a; border:2px solid #a80; color:#fc0; padding:8px 16px; cursor:pointer; border-radius:5px; font-family:monospace; font-size:13px; font-weight:bold; min-width:80px; }
+#combatPanel .cbtn:hover { background:#5a3a1a; }
+#combatPanel .cbtn:active { background:#7a4a2a; }
+.overhead-bar { position:absolute; z-index:150; pointer-events:none; text-align:center; }
+.overhead-bar .oh-name { color:#ff0; font-size:11px; font-weight:bold; font-family:monospace; text-shadow:1px 1px 2px #000; }
+.overhead-bar .oh-level { color:#aaa; font-size:9px; font-family:monospace; }
+.overhead-bar .oh-bg { width:120px; height:14px; background:#300; border:2px solid #000; border-radius:2px; margin:2px auto; position:relative; }
+.overhead-bar .oh-fill { height:100%; background:#0a0; border-radius:1px; transition:width 0.3s; }
+.overhead-bar .oh-text { position:absolute; top:0; left:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:#fff; font-size:9px; font-family:monospace; font-weight:bold; text-shadow:1px 1px 1px #000; }
+.hitsplat { position:absolute; z-index:200; pointer-events:none; width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:bold; font-family:monospace; color:#fff; text-shadow:1px 1px 1px #000; animation: splatAnim 1.2s forwards; border:2px solid rgba(0,0,0,0.5); }
+@keyframes splatAnim { 0%{opacity:1;transform:translateY(0) scale(1.3);} 20%{transform:translateY(-10px) scale(1);} 80%{opacity:1;} 100%{opacity:0;transform:translateY(-30px);} }
+.splat-blue { background:radial-gradient(circle,#4488ff,#0044aa); }
+.splat-red { background:radial-gradient(circle,#ff4444,#aa0000); }
+.splat-green { background:radial-gradient(circle,#44cc44,#008800); }
+.splat-yellow { background:radial-gradient(circle,#ccaa00,#886600); }
+#tickCounter { position:absolute; bottom:35px; right:10px; color:#888; font-size:10px; font-family:monospace; z-index:10; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body>
+<div id="hud">Initializing...</div>
+<div id="hint">Left-click: Move | Right-drag: Camera | Scroll: Zoom | Combat Arena</div>
+
+<div id="cowOverhead" class="overhead-bar" style="display:none;">
+  <div class="oh-name">Cow</div>
+  <div class="oh-level">Level 2</div>
+  <div class="oh-bg"><div class="oh-fill" id="cowHpFill" style="width:100%"></div><div class="oh-text" id="cowHpText">999/999</div></div>
+</div>
+<div id="playerOverhead" class="overhead-bar" style="display:none;">
+  <div class="oh-name" id="playerRaceName">Human</div>
+  <div class="oh-level">Level 3</div>
+  <div class="oh-bg"><div class="oh-fill" id="playerHpFill" style="width:100%"></div><div class="oh-text" id="playerHpText">99/99</div></div>
+</div>
+
+<div id="cowChat" style="position:absolute; color:#ff0; font-family:monospace; font-weight:bold; font-size:12px; text-shadow:1px 1px 1px #000; pointer-events:none; z-index:160; display:none; text-align:center; width:150px;"></div>
+<div id="playerChat" style="position:absolute; color:#ff0; font-family:monospace; font-weight:bold; font-size:12px; text-shadow:1px 1px 1px #000; pointer-events:none; z-index:160; display:none; text-align:center; width:150px;"></div>
+
+<div id="controls">
+  <div class="section-title">Race Select</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+    <button class="btn active" data-race="human">Human</button>
+    <button class="btn" data-race="dwarf">Dwarf</button>
+    <button class="btn" data-race="elf">Elf</button>
+    <button class="btn" data-race="goblin">Goblin</button>
+    <button class="btn" data-race="giant">Giant</button>
+    <button class="btn" data-race="hobgoblin">Hobgoblin</button>
+  </div>
+  <div class="section-title">Movement</div>
+  <button id="btnRun" class="btn">Run: OFF</button>
+  <div class="section-title">Y Offset</div>
+  <input type="range" id="yOffsetSlider" min="-200" max="200" value="0" style="width:100%;">
+  <span style="font-size:10px;color:#aaa;">Y: <b id="yOffsetVal">0</b></span>
+  <div class="section-title">Combat</div>
+  <button id="btnFight" class="btn" style="background:#600;border-color:#a00;color:#faa;">Attack Cow</button>
+  <button id="btnStopFight" class="btn" style="display:none;background:#660;border-color:#aa0;color:#ffa;">Stop Fighting</button>
+  <div class="section-title">Animations</div>
+  <button id="btnPunch" class="btn">Punch</button>
+  <button id="btnBlock" class="btn">Block</button>
+  <div class="section-title">Debug</div>
+  <button id="debugToggle" class="btn">Wireframe: OFF</button>
+</div>
+
+<div id="combatPanel" style="display:none;">
+  <span style="color:#ff0;font-size:11px;font-family:monospace;">Combat:</span>
+  <button class="cbtn" id="cpPunch">⚔️ Punch</button>
+  <button class="cbtn" id="cpBlock">🛡️ Block</button>
+  <button class="cbtn" id="cpFlee" style="border-color:#a00;color:#faa;">🏃 Flee</button>
+</div>
+
+<div id="tickCounter">Tick: 0</div>
+
+<script>
+const TICK_MS = 600;
+const obstacles = [];
+const ATTACK_TICKS = 3;  // player attacks every 1800ms (3 ticks)
+const COW_ATTACK_TICKS = 4; // cow attacks every 2400ms (~2200ms rounded to ticks)
+const COW_MAX_HP = 999;
+const PLAYER_MAX_HP = 99;
+const HIT_CHANCE = 0.10;
+const MAX_HIT = 1;
+const COW_HIT_CHANCE = 0.01;
+const COW_MAX_HIT = 1;
+const ATTACK_RANGE = 3.0; // must be within 3 units to attack
+
+const RACE_MODELS = {
+  human: 'assets/races/humans/anim_819.gltf',
+  dwarf: 'assets/races/dwarves/dwarf_alt.gltf',
+  elf:   'assets/races/elves/elf_alt.gltf',
+  goblin:'assets/races/goblins/goblin_alt.gltf',
+  giant: 'assets/races/giants/giant.gltf',
+  hobgoblin: 'assets/races/hobgoblins/hobgoblin.gltf'
+};
+const RACE_Y_OFFSETS = { human: -57, dwarf: 0, elf: 0, goblin: 0, giant: 0, hobgoblin: 0 };
+const COW_MODEL = 'assets/races/npcs/cow_alt.gltf';
+
+let currentRace = 'human';
+let cowHP = COW_MAX_HP;
+let playerHP = PLAYER_MAX_HP;
+let inCombat = false;
+let tickCount = 0;
+let lastAttackTick = -999;
+let lastCowAttackTick = -999;
+let animState = 'idle';
+let animTimerMs = 0;
+let animTimeMs = 0;
+let playerModel = null, cowModel = null, cowPivot = null;
+let morphMeshes = [], cowMeshes = [];
+let yOffset = -0.57; // default for human (slider units / 100)
+
+// Run intensity ramp (from development branch)
+let runIntensityTimer = 0;
+
+// Fear/Flee state
+let isFeared = false;
+let fearTimer = 0;
+let fearDuration = 5.0;
+let fearDirChangeInterval = 0.4;
+let fearDirTimer = 0;
+let fearTarget = new THREE.Vector3();
+
+// Jump mechanics
+let isJumping = false;
+let jumpTime = 0;
+let jumpHeight = 0;
+const jumpDuration = 800; // ms
+
+// Cow AI & Pathfinding
+let cowPos = new THREE.Vector3(0, 0, 3);
+let cowSpawnPos = new THREE.Vector3(0, 0, 3);
+let cowState = 'idle'; // 'idle', 'chase', 'retreat'
+let cowWanderTimer = 0;
+let cowWanderTarget = new THREE.Vector3();
+let cowWanderDelay = 2000;
+let cowWanderDelayTimer = 0;
+let cowStuckTimer = 0;
+let isCowStuck = false;
+let lastCowPos = new THREE.Vector3();
+
+// Animation keyframe Clips (radians * 100)
+const ANIM_CLIPS = {
+  idle: [
+    { lHip: 0, lKnee: 0, lAnkle: 0, rHip: 0, rKnee: 0, rAnkle: 0, lShldr: 5, lElbow: 15, rShldr: -5, rElbow: 15, bob: 0 },
+    { lHip: 2, lKnee: -2, lAnkle: 0, rHip: 2, rKnee: -2, rAnkle: 0, lShldr: 8, lElbow: 20, rShldr: -8, rElbow: 20, bob: -1 },
+    { lHip: 0, lKnee: 0, lAnkle: 0, rHip: 0, rKnee: 0, rAnkle: 0, lShldr: 5, lElbow: 15, rShldr: -5, rElbow: 15, bob: -2 },
+    { lHip: -2, lKnee: 2, lAnkle: 0, rHip: -2, rKnee: 2, rAnkle: 0, lShldr: 2, lElbow: 10, rShldr: -2, rElbow: 10, bob: -1 }
+  ],
+  walk: [
+    { lHip: 20, lKnee: -10, lAnkle: -5, rHip: -20, rKnee: 0, rAnkle: 5, lShldr: -30, lElbow: 20, rShldr: 30, rElbow: 20, bob: 0 },
+    { lHip: 10, lKnee: -20, lAnkle: -10, rHip: -10, rKnee: -5, rAnkle: 0, lShldr: -15, lElbow: 15, rShldr: 15, rElbow: 25, bob: -3 },
+    { lHip: -10, lKnee: -5, lAnkle: 0, rHip: 10, rKnee: -20, rAnkle: -10, lShldr: 15, lElbow: 25, rShldr: -15, rElbow: 15, bob: -1 },
+    { lHip: -20, lKnee: 0, lAnkle: 5, rHip: 20, rKnee: -10, rAnkle: -5, lShldr: 30, lElbow: 20, rShldr: -30, rElbow: 20, bob: 0 },
+    { lHip: -10, lKnee: -5, lAnkle: 0, rHip: 10, rKnee: -20, rAnkle: -10, lShldr: 15, lElbow: 15, rShldr: -15, rElbow: 25, bob: -3 },
+    { lHip: 10, lKnee: -20, lAnkle: -10, rHip: -10, rKnee: -5, rAnkle: 0, lShldr: -15, lElbow: 25, rShldr: 15, rElbow: 15, bob: -1 }
+  ],
+  run: [
+    { lHip: 40, lKnee: -35, lAnkle: -10, rHip: -40, rKnee: -5, rAnkle: 10, lShldr: -124, lElbow: 149, rShldr: -96, rElbow: 167, bob: -3 },
+    { lHip: 20, lKnee: -50, lAnkle: -20, rHip: -20, rKnee: -10, rAnkle: 0, lShldr: 50, lElbow: 185, rShldr: -96, rElbow: 167, bob: -3 },
+    { lHip: -30, lKnee: -10, lAnkle: 10, rHip: 40, rKnee: -45, rAnkle: -10, lShldr: -135, lElbow: 187, rShldr: 50, rElbow: 205, bob: -8 },
+    { lHip: -40, lKnee: -5, lAnkle: 10, rHip: 40, rKnee: -35, rAnkle: -10, lShldr: -96, lElbow: 167, rShldr: -124, rElbow: 149, bob: -3 },
+    { lHip: -20, lKnee: -10, lAnkle: 0, rHip: 20, rKnee: -50, rAnkle: -20, lShldr: -96, lElbow: 167, rShldr: 50, rElbow: 185, bob: -3 },
+    { lHip: 40, lKnee: -45, lAnkle: -10, rHip: -30, rKnee: -10, rAnkle: 10, lShldr: 50, lElbow: 205, rShldr: -135, rElbow: 187, bob: -8 }
+  ],
+  punch: [
+    { lHip: 0, lKnee: -5, lAnkle: 0, rHip: -10, rKnee: -5, rAnkle: 0, lShldr: 10, lElbow: 30, rShldr: 120, rElbow: 10, bob: -2 },
+    { lHip: 10, lKnee: -10, lAnkle: 0, rHip: -20, rKnee: -5, rAnkle: 0, lShldr: 20, lElbow: 40, rShldr: 160, rElbow: 5, bob: -5 },
+    { lHip: 5, lKnee: -5, lAnkle: 0, rHip: -15, rKnee: -5, rAnkle: 0, lShldr: 15, lElbow: 35, rShldr: 80, rElbow: 20, bob: -3 }
+  ],
+  block: [
+    { lHip: -10, lKnee: -10, lAnkle: 0, rHip: -10, rKnee: -10, rAnkle: 0, lShldr: 90, lElbow: 90, rShldr: 90, rElbow: 90, bob: -4 },
+    { lHip: -15, lKnee: -15, lAnkle: 0, rHip: -15, rKnee: -15, rAnkle: 0, lShldr: 100, lElbow: 110, rShldr: 100, rElbow: 110, bob: -6 },
+    { lHip: -10, lKnee: -10, lAnkle: 0, rHip: -10, rKnee: -10, rAnkle: 0, lShldr: 90, lElbow: 90, rShldr: 90, rElbow: 90, bob: -4 }
+  ],
+  jump: [
+    { lHip: -30, lKnee: -50, lAnkle: 0, rHip: -30, rKnee: -50, rAnkle: 0, lShldr: -30, lElbow: 40, rShldr: -30, rElbow: 40, bob: -15 },
+    { lHip: 20, lKnee: -10, lAnkle: -10, rHip: 20, rKnee: -10, rAnkle: -10, lShldr: 80, lElbow: 20, rShldr: 80, rElbow: 20, bob: 15 },
+    { lHip: -10, lKnee: -30, lAnkle: 0, rHip: -10, rKnee: -30, rAnkle: 0, lShldr: 40, lElbow: 30, rShldr: 40, rElbow: 30, bob: 10 },
+    { lHip: -35, lKnee: -60, lAnkle: 0, rHip: -35, rKnee: -60, rAnkle: 0, lShldr: -20, lElbow: 50, rShldr: -20, rElbow: 50, bob: -18 }
+  ]
+};
+
+function getCurrentPose(clipName, time) {
+  let clip = ANIM_CLIPS[clipName];
+  if (!clip) clip = ANIM_CLIPS.idle;
+  
+  let duration = 1000;
+  if (clipName === 'idle') duration = 2000;
+  else if (clipName === 'walk') duration = 800;
+  else if (clipName === 'run') duration = 500;
+  else if (clipName === 'punch') duration = 600;
+  else if (clipName === 'block') duration = 600;
+  else if (clipName === 'jump') duration = 800;
+  
+  const progress = (time % duration) / duration * clip.length;
+  const idxA = Math.floor(progress) % clip.length;
+  const idxB = (idxA + 1) % clip.length;
+  const alpha = progress - Math.floor(progress);
+  
+  const pose = {};
+  const keys = ['lHip', 'lKnee', 'lAnkle', 'rHip', 'rKnee', 'rAnkle', 'lShldr', 'lElbow', 'rShldr', 'rElbow', 'bob'];
+  for (let k of keys) {
+    const valA = clip[idxA][k] || 0;
+    const valB = clip[idxB][k] || 0;
+    pose[k] = valA * (1 - alpha) + valB * alpha;
+  }
+  return pose;
+}
+
+function showOverheadChat(isPlayer, message, durationMs = 2000) {
+  const el = document.getElementById(isPlayer ? 'playerChat' : 'cowChat');
+  if (!el) return;
+  el.innerText = message;
+  el.style.display = 'block';
+  setTimeout(() => {
+    if (el.innerText === message) el.style.display = 'none';
+  }, durationMs);
+}
+
+function init() {
+  const renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x5a8a3a);
+  scene.fog = new THREE.Fog(0x5a8a3a, 40, 100);
+
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 1000);
+  const ambLight = new THREE.AmbientLight(0xffffff, 0.7);
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+  dirLight.position.set(10, 20, 10);
+  scene.add(ambLight, dirLight);
+
+  // Ground with grass pattern
+  const groundGeo = new THREE.PlaneGeometry(200, 200, 20, 20);
+  groundGeo.rotateX(-Math.PI/2);
+  const positions = groundGeo.attributes.position.array;
+  for (let i=1; i<positions.length; i+=3) positions[i] += (Math.random()-0.5)*0.1;
+  const groundMat = new THREE.MeshLambertMaterial({ color:0x4a7a26 });
+  const ground = new THREE.Mesh(groundGeo, groundMat);
+  scene.add(ground);
+
+  // Some trees/rocks for environment
+  for (let i=0; i<15; i++) {
+    const tx = (Math.random()-0.5)*60, tz = (Math.random()-0.5)*60;
+    if (Math.abs(tx)<8 && Math.abs(tz)<8) continue;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.2,1.5,6), new THREE.MeshLambertMaterial({color:0x5a3a1a}));
+    trunk.position.set(tx, 0.75, tz);
+    const leaves = new THREE.Mesh(new THREE.SphereGeometry(0.8,6,5), new THREE.MeshLambertMaterial({color:0x2a6a1a}));
+    leaves.position.set(tx, 2, tz);
+    scene.add(trunk, leaves);
+    
+    // Register obstacle
+    obstacles.push({ x: tx, z: tz, radius: 0.8, type: 'tree' });
+  }
+
+  // Fence pen for cow
+  const fenceMat = new THREE.MeshLambertMaterial({color:0x6a4a2a});
+  for (let fx=-4; fx<=4; fx+=2) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.6,0.1), fenceMat);
+    post.position.set(fx, 0.3, 5);
+    scene.add(post);
+    obstacles.push({ x: fx, z: 5.0, radius: 0.25, type: 'fence' });
+    
+    if (fx<4) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(2,0.08,0.05), fenceMat);
+      rail.position.set(fx+1, 0.4, 5);
+      scene.add(rail);
+      // Register midpoint of the rail as obstacle
+      obstacles.push({ x: fx+1.0, z: 5.0, radius: 0.25, type: 'fence' });
+    }
+  }
+
+  const playerPivot = new THREE.Group();
+  scene.add(playerPivot);
+
+  cowPivot = new THREE.Group();
+  cowPivot.position.set(0, 0, 3);
+  scene.add(cowPivot);
+
+  const playerPos = new THREE.Vector3();
+  const targetPos = new THREE.Vector3();
+  let isMoving = false, isRunning = false, walkWeight = 0, userWantsToMove = false;
+  let isDebug = false, animTime = 0;
+
+  let camAngle = Math.PI*0.75, camPitch = 0.6, camDist = 18;
+  let isDragging = false, lastMX = 0, lastMY = 0;
+
+  const presets = {
+    walk: { speed:0.27, stride:1.0, arm:1.0, offset:0 },
+    run: { speed:0.21, stride:1.0, arm:1.0, offset:-0.34, targetOffset:0.25 }
+  };
+
+  function loadModel(url, pivot, callback) {
+    const loader = new THREE.GLTFLoader();
+    loader.load(url + '?v=' + Date.now(), gltf => {
+      const model = gltf.scene;
+      const bbox = new THREE.Box3().setFromObject(model);
+      const center = bbox.getCenter(new THREE.Vector3());
+      model.position.set(-center.x, -bbox.min.y, -center.z);
+      model.traverse(child => {
+        if (child.isMesh) {
+          child.frustumCulled = false;
+          child.userData.originalPositions = new Float32Array(child.geometry.attributes.position.array);
+          child.material = new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.DoubleSide, morphTargets:true });
+        }
+      });
+      const group = new THREE.Group();
+      group.add(model);
+      pivot.add(group);
+      if (callback) callback(group, model);
+    }, undefined, err => console.error('Load error:', url, err));
+  }
+
+  function clearPivot(pivot) {
+    while (pivot.children.length) {
+      const c = pivot.children[0];
+      pivot.remove(c);
+      c.traverse(ch => { if(ch.isMesh){ch.geometry.dispose();ch.material.dispose();} });
+    }
+  }
+
+  function loadPlayerRace(race) {
+    clearPivot(playerPivot);
+    morphMeshes = [];
+    const defY = RACE_Y_OFFSETS[race] || 0;
+    yOffset = defY / 100;
+    const slider = document.getElementById('yOffsetSlider');
+    if (slider) {
+      slider.value = defY;
+      document.getElementById('yOffsetVal').innerText = defY;
+    }
+    const ohName = document.getElementById('playerRaceName');
+    if (ohName) {
+      ohName.innerText = race.charAt(0).toUpperCase() + race.slice(1);
+    }
+    loadModel(RACE_MODELS[race], playerPivot, (group, model) => {
+      playerModel = group;
+      model.traverse(ch => { if(ch.isMesh) morphMeshes.push(ch); });
+      document.getElementById('hud').innerText = `Race: ${race}\nModel loaded`;
+    });
+  }
+
+  function loadCow() {
+    clearPivot(cowPivot);
+    cowMeshes = [];
+    loadModel(COW_MODEL, cowPivot, (group, model) => {
+      cowModel = group;
+      model.traverse(ch => { if(ch.isMesh) cowMeshes.push(ch); });
+    });
+  }
+
+  loadPlayerRace('human');
+  loadCow();
+
+  // Race selection buttons
+  document.querySelectorAll('[data-race]').forEach(btn => {
+    btn.onclick = () => {
+      currentRace = btn.dataset.race;
+      document.querySelectorAll('[data-race]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      loadPlayerRace(currentRace);
+    };
+  });
+
+  // Combat
+  function getDistToCow() {
+    const cowPos = new THREE.Vector3();
+    cowPivot.getWorldPosition(cowPos);
+    return playerPos.distanceTo(cowPos);
+  }
+
+  function startCombat() {
+    inCombat = true;
+    userWantsToMove = false;
+    cowHP = COW_MAX_HP;
+    playerHP = PLAYER_MAX_HP;
+    lastAttackTick = -999;
+    lastCowAttackTick = -999;
+    
+    cowState = 'chase';
+    showOverheadChat(false, "Moo! (Aggroed)", 2000);
+
+    document.getElementById('cowOverhead').style.display = 'block';
+    document.getElementById('playerOverhead').style.display = 'block';
+    document.getElementById('combatPanel').style.display = 'flex';
+    document.getElementById('btnFight').style.display = 'none';
+    document.getElementById('btnStopFight').style.display = 'block';
+    updateHPBar();
+  }
+
+  function stopCombat() {
+    inCombat = false;
+    isMoving = false;
+    cowState = 'retreat';
+    showOverheadChat(false, "Moo... (Retreating)", 2000);
+    document.getElementById('cowOverhead').style.display = 'none';
+    document.getElementById('playerOverhead').style.display = 'none';
+    document.getElementById('combatPanel').style.display = 'none';
+    document.getElementById('btnFight').style.display = 'block';
+    document.getElementById('btnStopFight').style.display = 'none';
+  }
+
+  function updateHPBar() {
+    const cowPct = Math.max(0, cowHP/COW_MAX_HP*100);
+    const cowFill = document.getElementById('cowHpFill');
+    if (cowFill) {
+      cowFill.style.width = cowPct+'%';
+      cowFill.style.background = cowPct>50?'#0a0':cowPct>25?'#aa0':'#a00';
+    }
+    const cowText = document.getElementById('cowHpText');
+    if (cowText) cowText.innerText = cowHP+'/'+COW_MAX_HP;
+
+    const playPct = Math.max(0, playerHP/PLAYER_MAX_HP*100);
+    const playFill = document.getElementById('playerHpFill');
+    if (playFill) {
+      playFill.style.width = playPct+'%';
+      playFill.style.background = playPct>50?'#0a0':playPct>25?'#aa0':'#a00';
+    }
+    const playText = document.getElementById('playerHpText');
+    if (playText) playText.innerText = playerHP+'/'+PLAYER_MAX_HP;
+  }
+
+  function showHitsplat(damage, type, onPlayer) {
+    const el = document.createElement('div');
+    el.className = 'hitsplat splat-' + type;
+    el.innerText = damage;
+    const worldPos = new THREE.Vector3();
+    if (onPlayer) {
+      worldPos.copy(playerPos);
+      worldPos.y += 2.0;
+    } else {
+      cowPivot.getWorldPosition(worldPos);
+      worldPos.y += 1.5;
+    }
+    const screenPos = worldPos.clone().project(camera);
+    const x = (screenPos.x*0.5+0.5)*window.innerWidth;
+    const y = (-screenPos.y*0.5+0.5)*window.innerHeight;
+    el.style.left = (x-14+Math.random()*20-10)+'px';
+    el.style.top = (y-14)+'px';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1200);
+  }
+
+  function doAttack() {
+    if (!inCombat || cowHP <= 0 || playerHP <= 0) return;
+    if (getDistToCow() > ATTACK_RANGE) return; // must be near cow
+    animState = 'punch';
+    animTimer = 0;
+    const hit = Math.random() < HIT_CHANCE;
+    const damage = hit ? MAX_HIT : 0;
+    if (hit) {
+      cowHP = Math.max(0, cowHP - damage);
+      showHitsplat(damage, 'red', false);
+    } else {
+      showHitsplat(0, 'blue', false);
+    }
+    updateHPBar();
+    if (cowHP <= 0) {
+      setTimeout(() => {
+        showHitsplat('☠️', 'red', false);
+        setTimeout(() => { cowHP = COW_MAX_HP; playerHP = PLAYER_MAX_HP; updateHPBar(); }, 3000);
+      }, 300);
+    }
+  }
+
+  function doCowAttack() {
+    if (!inCombat || cowHP <= 0 || playerHP <= 0) return;
+    if (getDistToCow() > ATTACK_RANGE) return;
+    const hit = Math.random() < COW_HIT_CHANCE;
+    const damage = hit ? COW_MAX_HIT : 0;
+    if (hit) {
+      playerHP = Math.max(0, playerHP - damage);
+      showHitsplat(damage, 'red', true);
+    } else {
+      showHitsplat(0, 'blue', true);
+    }
+    updateHPBar();
+    if (playerHP <= 0) {
+      showHitsplat('☠️', 'red', true);
+      setTimeout(() => { playerHP = PLAYER_MAX_HP; cowHP = COW_MAX_HP; stopCombat(); updateHPBar(); }, 3000);
+    }
+  }
+
+  function startFear() {
+    isFeared = true;
+    fearTimer = 0;
+    fearDirTimer = 0;
+    stopCombat();
+    pickFearDirection();
+  }
+
+  function pickFearDirection() {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 5 + Math.random() * 8;
+    fearTarget.set(
+      playerPos.x + Math.cos(angle) * dist,
+      0,
+      playerPos.z + Math.sin(angle) * dist
+    );
+    targetPos.copy(fearTarget);
+    isMoving = true;
+  }
+
+  document.getElementById('btnFight').onclick = startCombat;
+  document.getElementById('btnStopFight').onclick = stopCombat;
+  document.getElementById('cpFlee').onclick = startFear;
+  document.getElementById('cpPunch').onclick = doAttack;
+  document.getElementById('btnPunch').onclick = () => { animState='punch'; animTimer=0; };
+  document.getElementById('btnBlock').onclick = () => { animState='block'; animTimer=0; };
+  document.getElementById('cpBlock').onclick = () => { animState='block'; animTimer=0; };
+
+  document.getElementById('btnRun').onclick = e => {
+    isRunning = !isRunning;
+    runIntensityTimer = 0;
+    e.target.innerText = 'Run: '+(isRunning?'ON':'OFF');
+    e.target.classList.toggle('active', isRunning);
+  };
+  document.getElementById('yOffsetSlider').oninput = e => {
+    yOffset = parseFloat(e.target.value) / 100;
+    document.getElementById('yOffsetVal').innerText = e.target.value;
+  };
+  document.getElementById('debugToggle').onclick = e => {
+    isDebug = !isDebug;
+    e.target.innerText = 'Wireframe: '+(isDebug?'ON':'OFF');
+    e.target.classList.toggle('active', isDebug);
+    [...morphMeshes,...cowMeshes].forEach(m => {
+      m.material = new THREE.MeshBasicMaterial({ vertexColors:true, wireframe:isDebug, side:THREE.DoubleSide, morphTargets:true });
+    });
+  };
+
+  // Mouse controls
+  window.addEventListener('mousedown', e => {
+    if (e.target.closest('#controls,#combatPanel,#hud')) return;
+    if (e.button===0) {
+      const rc = new THREE.Raycaster();
+      const mouse = new THREE.Vector2((e.clientX/window.innerWidth)*2-1, -(e.clientY/window.innerHeight)*2+1);
+      rc.setFromCamera(mouse, camera);
+      const plane = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+      const pt = new THREE.Vector3();
+      if (rc.ray.intersectPlane(plane, pt)) { targetPos.copy(pt); isMoving=true; userWantsToMove=true; }
+    }
+    if (e.button===2) { isDragging=true; lastMX=e.clientX; lastMY=e.clientY; }
+  });
+  window.addEventListener('mousemove', e => {
+    if (isDragging) {
+      camAngle -= (e.clientX-lastMX)*0.01;
+      camPitch = Math.max(0.1, Math.min(1.4, camPitch-(e.clientY-lastMY)*0.01));
+      lastMX=e.clientX; lastMY=e.clientY;
+    }
+  });
+  window.addEventListener('mouseup', e => { if(e.button===2) isDragging=false; });
+  window.addEventListener('contextmenu', e => e.preventDefault());
+  window.addEventListener('wheel', e => { camDist=Math.max(3,Math.min(60,camDist+e.deltaY*0.02)); }, {passive:true});
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // Tick system
+  let tickAccum = 0;
+  let lastTime = performance.now();
+
+  function resolveCollisions(pos, radius = 0.5) {
+    for (let obs of obstacles) {
+      const dx = pos.x - obs.x;
+      const dz = pos.z - obs.z;
+      const dist = Math.sqrt(dx*dx + dz*dz);
+      const minDist = obs.radius + radius;
+      if (dist < minDist) {
+        const overlap = minDist - dist;
+        const pushX = (dx / (dist || 1)) * overlap;
+        const pushZ = (dz / (dist || 1)) * overlap;
+        pos.x += pushX;
+        pos.z += pushZ;
+      }
+    }
+  }
+
+  function getSteeringDir(fromPos, toPos) {
+    let desiredDir = new THREE.Vector3().subVectors(toPos, fromPos).normalize();
+    let closestObstacle = null;
+    let closestDist = 999;
+    for (let obs of obstacles) {
+      let obsPos = new THREE.Vector3(obs.x, 0, obs.z);
+      let toObs = new THREE.Vector3().subVectors(obsPos, fromPos);
+      let projection = toObs.dot(desiredDir);
+      if (projection > 0 && projection < 3.0) {
+        let perpendicular = new THREE.Vector3().subVectors(toObs, desiredDir.clone().multiplyScalar(projection));
+        if (perpendicular.length() < obs.radius + 0.6) {
+          let dist = toObs.length();
+          if (dist < closestDist) {
+            closestDist = dist;
+            closestObstacle = obs;
+          }
+        }
+      }
+    }
+    if (closestObstacle) {
+      let obsPos = new THREE.Vector3(closestObstacle.x, 0, closestObstacle.z);
+      let avoidDir = new THREE.Vector3().subVectors(fromPos, obsPos);
+      avoidDir.y = 0;
+      avoidDir.normalize();
+      desiredDir.addScaledVector(avoidDir, 1.5).normalize();
+    }
+    return desiredDir;
+  }
+
+  function updateCowAI(dt) {
+    const cowSpeed = cowState === 'chase' ? 0.045 : 0.015;
+    const distToPlayer = cowPos.distanceTo(playerPos);
+    
+    if (cowState === 'idle') {
+      if (inCombat && distToPlayer < 10.0) {
+        cowState = 'chase';
+        showOverheadChat(false, "Moo! (Aggroed)", 2000);
+      } else if (distToPlayer < 4.0) {
+        inCombat = true;
+        cowState = 'chase';
+        startCombat();
+      } else {
+        cowWanderDelayTimer += dt;
+        if (cowWanderDelayTimer >= cowWanderDelay) {
+          if (cowWanderTimer <= 0) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = Math.random() * 3.0;
+            cowWanderTarget.set(
+              cowSpawnPos.x + Math.cos(angle) * dist,
+              0,
+              cowSpawnPos.z + Math.sin(angle) * dist
+            );
+            cowWanderTimer = 3000;
+          }
+        }
+        
+        if (cowWanderTimer > 0) {
+          cowWanderTimer -= dt;
+          const dir = new THREE.Vector3().subVectors(cowWanderTarget, cowPos);
+          if (dir.length() > 0.1) {
+            dir.y = 0;
+            cowPivot.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI;
+            cowPos.addScaledVector(dir.normalize(), cowSpeed);
+          } else {
+            cowWanderTimer = 0;
+            cowWanderDelayTimer = 0;
+            cowWanderDelay = 2000 + Math.random() * 4000;
+          }
+        }
+      }
+    } else if (cowState === 'chase') {
+      if (distToPlayer > 1.8) {
+        const steerDir = getSteeringDir(cowPos, playerPos);
+        cowPivot.rotation.y = Math.atan2(steerDir.x, steerDir.z) + Math.PI;
+        cowPos.addScaledVector(steerDir, cowSpeed);
+        
+        const moveDelta = cowPos.distanceTo(lastCowPos);
+        if (moveDelta < 0.005) {
+          cowStuckTimer += dt;
+          if (cowStuckTimer > 1500) {
+            isCowStuck = true;
+            if (Math.random() < 0.02) {
+              const sayings = ["Moo! (Stuck!)", "Safespotted!", "Stupid fence!", "I can't reach you!"];
+              showOverheadChat(false, sayings[Math.floor(Math.random() * sayings.length)], 1500);
+            }
+          }
+        } else {
+          cowStuckTimer = 0;
+          isCowStuck = false;
+        }
+        lastCowPos.copy(cowPos);
+      } else {
+        const dir = new THREE.Vector3().subVectors(playerPos, cowPos);
+        dir.y = 0;
+        cowPivot.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI;
+        cowStuckTimer = 0;
+        isCowStuck = false;
+      }
+      
+      if (cowPos.distanceTo(cowSpawnPos) > 15.0) {
+        cowState = 'retreat';
+        inCombat = false;
+        stopCombat();
+      }
+    } else if (cowState === 'retreat') {
+      const dir = new THREE.Vector3().subVectors(cowSpawnPos, cowPos);
+      if (dir.length() > 0.2) {
+        dir.y = 0;
+        cowPivot.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI;
+        cowPos.addScaledVector(dir.normalize(), cowSpeed * 1.5);
+      } else {
+        cowState = 'idle';
+        showOverheadChat(false, "Moo (Home)", 2000);
+      }
+    }
+    
+    resolveCollisions(cowPos, 0.6);
+    cowPivot.position.copy(cowPos);
+  }
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (!isJumping) {
+        isJumping = true;
+        jumpTime = 0;
+        showOverheadChat(true, "Hop!", 1000);
+      }
+    }
+  });
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const now = performance.now();
+    const dt = now - lastTime;
+    lastTime = now;
+    tickAccum += dt;
+
+    // Process ticks
+    while (tickAccum >= TICK_MS) {
+      tickAccum -= TICK_MS;
+      tickCount++;
+      document.getElementById('tickCounter').innerText = 'Tick: '+tickCount;
+      if (inCombat && cowHP > 0 && playerHP > 0 && (tickCount - lastAttackTick) >= ATTACK_TICKS) {
+        const dist = getDistToCow();
+        if (dist <= ATTACK_RANGE) {
+          lastAttackTick = tickCount;
+          doAttack();
+        }
+      }
+    }
+
+    // Cow attack timer (2200ms intervals)
+    if (inCombat && cowHP > 0 && playerHP > 0 && cowState === 'chase' && !isCowStuck) {
+      const dist = getDistToCow();
+      if (dist <= ATTACK_RANGE) {
+        if (lastCowAttackTick === -999) lastCowAttackTick = 0;
+        lastCowAttackTick += dt;
+        if (lastCowAttackTick >= 2200) {
+          lastCowAttackTick -= 2200;
+          doCowAttack();
+        }
+      } else {
+        lastCowAttackTick = -999;
+      }
+    } else {
+      lastCowAttackTick = -999;
+    }
+
+    // Fear update
+    if (isFeared) {
+      fearTimer += dt/1000;
+      fearDirTimer += dt/1000;
+      if (fearTimer >= fearDuration) {
+        isFeared = false;
+        isMoving = false;
+      } else if (fearDirTimer >= fearDirChangeInterval || !isMoving) {
+        fearDirTimer = 0;
+        fearDirChangeInterval = 0.3 + Math.random() * 0.5;
+        pickFearDirection();
+      }
+    }
+
+    // Jump Physics update
+    if (isJumping) {
+      jumpTime += dt;
+      if (jumpTime >= jumpDuration) {
+        isJumping = false;
+        jumpHeight = 0;
+        jumpTime = 0;
+      } else {
+        const tRatio = jumpTime / jumpDuration;
+        jumpHeight = 1.2 * Math.sin(Math.PI * tRatio);
+      }
+    }
+
+    // Update Cow AI
+    updateCowAI(dt);
+
+    // Movement
+    const moveSpeed = (isRunning || isFeared) ? 0.08 : 0.04;
+    let currentSpeedMS = 0.0;
+    
+    if (inCombat) {
+      if (userWantsToMove) {
+        // Keep targetPos as set by the user click
+      } else {
+        const cp = new THREE.Vector3();
+        cowPivot.getWorldPosition(cp);
+        const dist = getDistToCow();
+        if (dist <= ATTACK_RANGE) {
+          isMoving = false;
+          walkWeight = Math.max(0, walkWeight - 0.2);
+        } else {
+          targetPos.copy(cp);
+          isMoving = true;
+        }
+      }
+    }
+
+    if (isMoving) {
+      const dir = new THREE.Vector3().subVectors(targetPos, playerPos);
+      if (dir.length() > moveSpeed) {
+        playerPivot.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI;
+        playerPos.addScaledVector(dir.normalize(), moveSpeed);
+        walkWeight = Math.min(1, walkWeight + 0.2);
+        currentSpeedMS = (moveSpeed * 60).toFixed(1);
+      } else { 
+        isMoving = false; 
+        walkWeight = 0; 
+        userWantsToMove = false;
+      }
+    } else { 
+      walkWeight = Math.max(0, walkWeight - 0.2); 
+    }
+    
+    if (inCombat && !isFeared) {
+      const cp = new THREE.Vector3();
+      cowPivot.getWorldPosition(cp);
+      const dirToCow = new THREE.Vector3().subVectors(cp, playerPos);
+      dirToCow.y = 0;
+      if (dirToCow.length() > 0.01) {
+        playerPivot.rotation.y = Math.atan2(dirToCow.x, dirToCow.z) + Math.PI;
+      }
+    }
+    
+    resolveCollisions(playerPos, 0.4);
+    playerPivot.position.set(playerPos.x, playerPos.y + yOffset + jumpHeight, playerPos.z);
+
+    // Animation clocks
+    animTimeMs += dt;
+    if (animState !== 'idle') {
+      animTimerMs += dt;
+      if (animTimerMs >= 600) {
+        animState = 'idle';
+        animTimerMs = 0;
+      }
+    }
+
+    // Update animTime and run intensity ramp for math-based animations
+    const ap = isRunning ? { speed:0.21, stride:1.0, arm:1.0, offset:-0.34, targetOffset:0.25 } : { speed:0.27, stride:1.0, arm:1.0, offset:0 };
+    const runF = isRunning ? 1.8 : 1.0;
+    animTime += ap.speed * runF * (dt / 16.666);
+
+    let currentRunIntensity = 1.0;
+    if ((isMoving || isFeared) && isRunning) {
+      if (runIntensityTimer < 3.0) runIntensityTimer += dt / 1000;
+      if (runIntensityTimer < 2.0) {
+        currentRunIntensity = 0.49;
+      } else if (runIntensityTimer < 3.0) {
+        currentRunIntensity = 0.49 + (runIntensityTimer - 2.0) * 0.51;
+      } else {
+        currentRunIntensity = 1.0;
+      }
+    } else {
+      if (!isMoving && !isFeared) runIntensityTimer = 0;
+    }
+
+    // Determine current player base animation clip (clipping out attack animations so body doesn't freeze)
+    let currentClip = 'idle';
+    if (isJumping) {
+      currentClip = 'jump';
+    } else if (isMoving) {
+      currentClip = isRunning ? 'run' : 'walk';
+    }
+
+    // Get interpolated pose
+    let pose;
+    if (currentRace === 'elf') {
+      let animTimeArg = animTimeMs;
+      if (currentClip === 'jump') animTimeArg = jumpTime;
+      
+      if (currentClip === 'walk' || currentClip === 'run') {
+        const walkPose = getCurrentPose(currentClip, animTimeArg);
+        const idlePose = getCurrentPose('idle', animTimeMs);
+        pose = {};
+        for (let k in walkPose) {
+          pose[k] = walkPose[k] * walkWeight + idlePose[k] * (1 - walkWeight);
+        }
+      } else {
+        pose = getCurrentPose(currentClip, animTimeMs);
+      }
+    } else {
+      // Non-elf races use the original math-based walk/run/idle
+      if (currentClip === 'jump') {
+        pose = getCurrentPose('jump', jumpTime);
+      } else {
+        // Walk, Run, Idle are math-based
+        const phase = (animTime * 0.06) % 1.0;
+        const tL = phase, tR = (phase + 0.5) % 1.0;
+        
+        // Leg angles
+        const baseStride = isRunning ? 0.6 : 0.35;
+        const stride = baseStride * currentRunIntensity;
+        const lift = (isRunning ? -1.4 : -0.9) * currentRunIntensity;
+        
+        const lLegHip = Math.cos(tL * Math.PI * 2) * stride;
+        const lLegKnee = (Math.sin(tL * Math.PI * 2) * 0.5 + 0.5) * lift;
+        const rLegHip = Math.cos(tR * Math.PI * 2) * stride;
+        const rLegKnee = (Math.sin(tR * Math.PI * 2) * 0.5 + 0.5) * lift;
+
+        // Arm swing
+        const baseSwing = isRunning ? 0.6 : 0.35;
+        const swing = baseSwing * currentRunIntensity;
+        const lShoulderAngle = Math.cos(tL * Math.PI * 2) * swing;
+        const rShoulderAngle = Math.cos(tR * Math.PI * 2) * swing;
+        const lElbowAngle = (Math.sin(tL * Math.PI * 2) * 0.5 + 0.5) * -0.5 * currentRunIntensity;
+        const rElbowAngle = (Math.sin(tR * Math.PI * 2) * 0.5 + 0.5) * -0.5 * currentRunIntensity;
+
+        // Bobbing
+        const baseBob = isRunning ? -0.15 : -0.06;
+        const bobScale = baseBob * currentRunIntensity;
+        const walkBob = Math.abs(Math.sin(phase * Math.PI * 4)) * bobScale;
+
+        // Idle Sway / Bob
+        const idleSway = Math.sin(animTime * 0.03) * 0.03;
+        const idleBob = Math.sin(animTime * 0.04) * 0.01;
+
+        pose = {
+          lHip: lLegHip * walkWeight * 100,
+          lKnee: lLegKnee * walkWeight * 100,
+          lAnkle: 0,
+          rHip: rLegHip * walkWeight * 100,
+          rKnee: rLegKnee * walkWeight * 100,
+          rAnkle: 0,
+          lShldr: (lShoulderAngle * walkWeight + idleSway * (1 - walkWeight)) * 100,
+          rShldr: (rShoulderAngle * walkWeight + idleSway * (1 - walkWeight)) * 100,
+          lElbow: (lElbowAngle * walkWeight + 0.1 * (1 - walkWeight)) * 100,
+          rElbow: (rElbowAngle * walkWeight + 0.1 * (1 - walkWeight)) * 100,
+          bob: (walkBob * walkWeight + idleBob * (1 - walkWeight)) * 100
+        };
+      }
+    }
+
+    const scaleFactor = (playerPivot.userData.modelHeight || 1.45) / 1.45;
+    const xAxis = new THREE.Vector3(1, 0, 0);
+
+    // Dynamic joints scaled by height
+    const jLShoulder = new THREE.Vector3(0.2 * scaleFactor, 1.25 * scaleFactor, 0);
+    const jRShoulder = new THREE.Vector3(-0.2 * scaleFactor, 1.25 * scaleFactor, 0);
+    const jLElbow = new THREE.Vector3(0.2 * scaleFactor, 1.05 * scaleFactor, 0);
+    const jRElbow = new THREE.Vector3(-0.2 * scaleFactor, 1.05 * scaleFactor, 0);
+    const jLHip = new THREE.Vector3(0.12 * scaleFactor, 0.8 * scaleFactor, 0);
+    const jRHip = new THREE.Vector3(-0.12 * scaleFactor, 0.8 * scaleFactor, 0);
+    const jLKnee = new THREE.Vector3(0.12 * scaleFactor, 0.4 * scaleFactor, 0);
+    const jRKnee = new THREE.Vector3(-0.12 * scaleFactor, 0.4 * scaleFactor, 0);
+    const jLAnkle = new THREE.Vector3(0.12 * scaleFactor, 0.15 * scaleFactor, 0);
+    const jRAnkle = new THREE.Vector3(-0.12 * scaleFactor, 0.15 * scaleFactor, 0);
+
+    const bobVal = (pose.bob / 100) * scaleFactor;
+
+    // Animate player mesh (skeletal)
+    if (morphMeshes.length > 0) {
+      morphMeshes.forEach(mesh => {
+        if (!mesh.userData.originalPositions) return;
+        const pos = mesh.geometry.attributes.position.array;
+        const orig = mesh.userData.originalPositions;
+
+        for (let i = 0; i < pos.length; i += 3) {
+          const v = new THREE.Vector3(orig[i], orig[i+1], orig[i+2]);
+          const isLeg = v.y < 0.8 * scaleFactor && Math.abs(v.x) < 0.2 * scaleFactor;
+          const tLim = (0.13 + Math.max(0, (v.y - 0.8 * scaleFactor) * 0.1)) * scaleFactor;
+          const isArm = !isLeg && Math.abs(v.x) >= tLim && v.y < 1.4 * scaleFactor;
+
+          if (isArm) {
+            const left = v.x > 0;
+            let sA = (left ? pose.lShldr : pose.rShldr) / 100;
+            let eA = (left ? pose.lElbow : pose.rElbow) / 100;
+
+            // Punch/Block overlays using Z-axis (and X-axis offsets)
+            let pS = 0, pE = 0;
+            if (animState === 'punch') {
+              const punchF = Math.sin(animTimerMs / 600 * Math.PI);
+              if (!left) {
+                pS = punchF * 1.2;
+                pE = punchF * 0.8;
+              }
+            } else if (animState === 'block') {
+              const blockF = Math.sin(animTimerMs / 600 * Math.PI) * 0.5 + 0.5;
+              pS = blockF * 0.6;
+              pE = blockF * 1.0;
+              sA -= blockF * 0.4;
+            }
+
+            const jS = left ? jLShoulder : jRShoulder;
+            const jE = left ? jLElbow : jRElbow;
+            const zAxis = new THREE.Vector3(0, 0, 1);
+
+            if (v.y < 1.05 * scaleFactor) {
+              v.sub(jE).applyAxisAngle(xAxis, eA).add(jE);
+              if (pE !== 0) {
+                const side = left ? 1 : -1;
+                v.sub(jE).applyAxisAngle(zAxis, side * pE).add(jE);
+              }
+            }
+            v.sub(jS).applyAxisAngle(xAxis, sA).add(jS);
+            if (pS !== 0) {
+              const side = left ? 1 : -1;
+              v.sub(jS).applyAxisAngle(zAxis, side * pS).add(jS);
+            }
+          } else if (isLeg) {
+            const isL = v.x > 0;
+            const h = (isL ? pose.lHip : pose.rHip) / 100;
+            const k = (isL ? pose.lKnee : pose.rKnee) / 100;
+            const a = (isL ? pose.lAnkle : pose.rAnkle) / 100;
+            const jA = isL ? jLAnkle : jRAnkle;
+            const jKn = isL ? jLKnee : jRKnee;
+            const jH = isL ? jLHip : jRHip;
+            if (v.y < 0.18 * scaleFactor) {
+              v.sub(jA).applyAxisAngle(xAxis, a).add(jA);
+            }
+            if (v.y < 0.42 * scaleFactor) {
+              v.sub(jKn).applyAxisAngle(xAxis, k).add(jKn);
+            }
+            v.sub(jH).applyAxisAngle(xAxis, h).add(jH);
+          }
+          v.y += bobVal;
+          pos[i] = v.x; pos[i+1] = v.y; pos[i+2] = v.z;
+        }
+        mesh.geometry.attributes.position.needsUpdate = true;
+      });
+    }
+
+    // Cow animation (gentle sway, more intense bob/stride if moving)
+    if (cowMeshes.length > 0) {
+      const isCowMoving = cowState === 'chase' || cowState === 'retreat' || (cowState === 'idle' && cowWanderTimer > 0);
+      const speedMult = isCowMoving ? 2.5 : 1.0;
+      cowMeshes.forEach(mesh => {
+        if (!mesh.userData.originalPositions) return;
+        const pos = mesh.geometry.attributes.position.array;
+        const orig = mesh.userData.originalPositions;
+        
+        const sway = Math.sin(animTimeMs * 0.005 * speedMult) * (isCowMoving ? 0.08 : 0.02);
+        const bob = Math.abs(Math.sin(animTimeMs * 0.008 * speedMult)) * (isCowMoving ? 0.06 : 0.01);
+        
+        for (let i=0; i<pos.length; i+=3) {
+          pos[i] = orig[i] + sway;
+          pos[i+1] = orig[i+1] + bob;
+          pos[i+2] = orig[i+2];
+        }
+        mesh.geometry.attributes.position.needsUpdate = true;
+      });
+    }
+
+    // Camera
+    const tx = playerPos.x + Math.sin(camAngle)*Math.cos(camPitch)*camDist;
+    const ty = playerPos.y + yOffset + Math.sin(camPitch)*camDist;
+    const tz = playerPos.z + Math.cos(camAngle)*Math.cos(camPitch)*camDist;
+    camera.position.set(tx, ty, tz);
+    camera.lookAt(playerPos.x, playerPos.y+yOffset+1, playerPos.z);
+
+    // Position Overhead HP Bars & Chats
+    // Cow Overhead
+    const cowEl = document.getElementById('cowOverhead');
+    if (cowEl && cowEl.style.display !== 'none') {
+      const cowWorldPos = new THREE.Vector3();
+      cowPivot.getWorldPosition(cowWorldPos);
+      cowWorldPos.y += 1.8;
+      const cowScreen = cowWorldPos.clone().project(camera);
+      const cowX = (cowScreen.x*0.5+0.5)*window.innerWidth;
+      const cowY = (-cowScreen.y*0.5+0.5)*window.innerHeight;
+      cowEl.style.left = (cowX - 60) + 'px';
+      cowEl.style.top = (cowY - 45) + 'px';
+    }
+
+    // Player Overhead
+    const playEl = document.getElementById('playerOverhead');
+    if (playEl && playEl.style.display !== 'none') {
+      const playWorldPos = playerPos.clone();
+      playWorldPos.y += yOffset + 2.3;
+      const playScreen = playWorldPos.clone().project(camera);
+      const playX = (playScreen.x*0.5+0.5)*window.innerWidth;
+      const playY = (-playScreen.y*0.5+0.5)*window.innerHeight;
+      playEl.style.left = (playX - 60) + 'px';
+      playEl.style.top = (playY - 45) + 'px';
+    }
+
+    // Cow Chat
+    const cowChatEl = document.getElementById('cowChat');
+    if (cowChatEl && cowChatEl.style.display !== 'none') {
+      const cowWorldPos = new THREE.Vector3();
+      cowPivot.getWorldPosition(cowWorldPos);
+      cowWorldPos.y += 2.3;
+      const cowScreen = cowWorldPos.clone().project(camera);
+      const cowX = (cowScreen.x*0.5+0.5)*window.innerWidth;
+      const cowY = (-cowScreen.y*0.5+0.5)*window.innerHeight;
+      cowChatEl.style.left = (cowX - 75) + 'px';
+      cowChatEl.style.top = (cowY - 45) + 'px';
+    }
+
+    // Player Chat
+    const playerChatEl = document.getElementById('playerChat');
+    if (playerChatEl && playerChatEl.style.display !== 'none') {
+      const playWorldPos = playerPos.clone();
+      playWorldPos.y += yOffset + 2.8 + jumpHeight;
+      const playScreen = playWorldPos.clone().project(camera);
+      const playX = (playScreen.x*0.5+0.5)*window.innerWidth;
+      const playY = (-playScreen.y*0.5+0.5)*window.innerHeight;
+      playerChatEl.style.left = (playX - 75) + 'px';
+      playerChatEl.style.top = (playY - 45) + 'px';
+    }
+
+    // HUD
+    const hudEl = document.getElementById('hud');
+    const fearStr = isFeared ? `\nFEARED! ${(fearDuration-fearTimer).toFixed(1)}s` : '';
+    const hpStr = inCombat ? `\nHP: ${playerHP}/${PLAYER_MAX_HP}` : '';
+    hudEl.innerText = `Race: ${currentRace}\nTile: (${Math.round(playerPos.x)}, ${Math.round(playerPos.z)})\nSpeed: ${currentSpeedMS} m/s\nCombat: ${inCombat?'FIGHTING':'Idle'}\nSafespot: ${isCowStuck?'ACTIVE':'Inactive'}\nTick: ${tickCount} (${TICK_MS}ms)${hpStr}${fearStr}`;
+
+    renderer.render(scene, camera);
+  }
+  animate();
+}
+window.onload = init;
+</script>
+</body>
+</html>
+

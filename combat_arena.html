@@ -515,8 +515,8 @@ function init() {
       }
     }
 
-    // Movement (Slower literal travel through space: walk=0.07, run=0.14)
-    const moveSpeed = (isRunning || isFeared) ? 0.14 : 0.07;
+    // Movement (Slower literal travel through space: walk=0.04, run=0.08)
+    const moveSpeed = (isRunning || isFeared) ? 0.08 : 0.04;
     if (isMoving) {
       const dir = new THREE.Vector3().subVectors(targetPos, playerPos);
       if (dir.length() > moveSpeed) {
@@ -698,10 +698,11 @@ function init() {
     }
 
     // HUD
+    const currentSpeedMS = (moveSpeed * 60).toFixed(1);
     const hudEl = document.getElementById('hud');
     const fearStr = isFeared ? `\nFEARED! ${(fearDuration-fearTimer).toFixed(1)}s` : '';
     const hpStr = inCombat ? `\nHP: ${playerHP}/${PLAYER_MAX_HP}` : '';
-    hudEl.innerText = `Race: ${currentRace}\nTile: (${Math.round(playerPos.x)}, ${Math.round(playerPos.z)})\nCombat: ${inCombat?'FIGHTING':'Idle'}\nTick: ${tickCount} (${TICK_MS}ms)${hpStr}${fearStr}`;
+    hudEl.innerText = `Race: ${currentRace}\nTile: (${Math.round(playerPos.x)}, ${Math.round(playerPos.z)})\nSpeed: ${currentSpeedMS} m/s\nCombat: ${inCombat?'FIGHTING':'Idle'}\nTick: ${tickCount} (${TICK_MS}ms)${hpStr}${fearStr}`;
 
     renderer.render(scene, camera);
   }
