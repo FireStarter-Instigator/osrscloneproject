@@ -454,6 +454,14 @@ function init() {
                 let isLeg = v.y < legHeightLimit && Math.abs(v.x) < wLimit;
                 let tLim = (0.13 + Math.max(0, (v.y - armMinHeight) * 0.1)) * scaleFactor;
                 let isArm = !isLeg && Math.abs(v.x) >= tLim && v.y < armMaxHeight;
+                if (currentRace === 'hobgoblin' && colors) {
+                    const idx = i / 3;
+                    const r = colors[idx * 3];
+                    const g = colors[idx * 3 + 1];
+                    const b = colors[idx * 3 + 2];
+                    const isSkin = Math.abs(r - 0.439) < 0.05 && Math.abs(g - 0.222) < 0.05 && Math.abs(b - 0.029) < 0.05;
+                    isArm = !isLeg && isSkin && v.y >= 0.35 * scaleFactor && v.y < armMaxHeight;
+                }
 
                 let isWeaponOrShield = false;
                 if (currentRace === 'dwarf' || currentRace === 'giant' || currentRace === 'hobgoblin' || currentRace === 'elf') {
