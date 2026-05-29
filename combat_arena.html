@@ -1024,10 +1024,16 @@ function init() {
     const xAxis = new THREE.Vector3(1, 0, 0);
 
     // Dynamic joints scaled by height
-    const jLShoulder = new THREE.Vector3(0.2 * scaleFactor, 1.25 * scaleFactor, 0);
-    const jRShoulder = new THREE.Vector3(-0.2 * scaleFactor, 1.25 * scaleFactor, 0);
-    const jLElbow = new THREE.Vector3(0.2 * scaleFactor, 1.05 * scaleFactor, 0);
-    const jRElbow = new THREE.Vector3(-0.2 * scaleFactor, 1.05 * scaleFactor, 0);
+    let shoulderY = 1.25 * scaleFactor;
+    let elbowY = 1.05 * scaleFactor;
+    if (currentRace === 'dwarf') {
+      shoulderY = 1.03 * scaleFactor;
+      elbowY = 0.85 * scaleFactor;
+    }
+    const jLShoulder = new THREE.Vector3(0.2 * scaleFactor, shoulderY, 0);
+    const jRShoulder = new THREE.Vector3(-0.2 * scaleFactor, shoulderY, 0);
+    const jLElbow = new THREE.Vector3(0.2 * scaleFactor, elbowY, 0);
+    const jRElbow = new THREE.Vector3(-0.2 * scaleFactor, elbowY, 0);
     const jLHip = new THREE.Vector3(0.12 * scaleFactor, 0.8 * scaleFactor, 0);
     const jRHip = new THREE.Vector3(-0.12 * scaleFactor, 0.8 * scaleFactor, 0);
     const jLKnee = new THREE.Vector3(0.12 * scaleFactor, 0.4 * scaleFactor, 0);
@@ -1045,25 +1051,29 @@ function init() {
       let armMaxHeight = 1.4 * scaleFactor;
 
       if (currentRace === 'giant') {
-        legWidthLimit = 0.6 * scaleFactor;
+        legWidthLimit = 0.18 * scaleFactor;
         legHeightLimit = 0.75 * scaleFactor;
         armMinHeight = 0.75 * scaleFactor;
       } else if (currentRace === 'hobgoblin') {
-        legWidthLimit = 0.35 * scaleFactor;
+        legWidthLimit = 0.28 * scaleFactor;
+        armMaxHeight = 1.05 * scaleFactor;
       } else if (currentRace === 'dwarf') {
-        legWidthLimit = 0.3 * scaleFactor;
+        legWidthLimit = 0.22 * scaleFactor;
       } else if (currentRace === 'goblin') {
         // Goblins are wide relative to their height
         legWidthLimit = 0.45 * scaleFactor;
+      } else if (currentRace === 'elf') {
+        legHeightLimit = 0.88 * scaleFactor;
       }
 
       morphMeshes.forEach(mesh => {
         if (!mesh.userData.originalPositions) return;
         const pos = mesh.geometry.attributes.position.array;
         const orig = mesh.userData.originalPositions;
+        const colors = mesh.geometry.attributes.color ? mesh.geometry.attributes.color.array : null;
 
         for (let i = 0; i < pos.length; i += 3) {
-          if (currentRace !== 'human' && orig[i+1] < -0.01) {
+          if (currentRace === 'giant' && orig[i+1] < -0.01) {
             // Collapse underfoot shadow/stand plate vertices to the pivot center to hide them cleanly without stretching
             pos[i] = 0;
             pos[i+1] = 0;
@@ -1071,9 +1081,95 @@ function init() {
             continue;
           }
           const v = new THREE.Vector3(orig[i], orig[i+1], orig[i+2]);
-          const isLeg = v.y < legHeightLimit && Math.abs(v.x) < legWidthLimit;
-          const tLim = (0.13 + Math.max(0, (v.y - armMinHeight) * 0.1)) * scaleFactor;
-          const isArm = !isLeg && Math.abs(v.x) >= tLim && v.y < armMaxHeight;
+          let wLimit = legWidthLimit;
+          if (currentRace === 'giant' && v.y >= 0.4 * scaleFactor) {
+              if (v.y >= 0.68 * scaleFactor) {
+                  wLimit = 0.17 * scaleFactor;
+              } else if (Math.abs(v.z) >= 0.06 * scaleFactor) {
+                  wLimit = 0.15 * scaleFactor;
+              }
+          }
+          let isLeg = v.y < legHeightLimit && Math.abs(v.x) < wLimit;
+          let tLim = (0.13 + Math.max(0, (v.y - armMinHeight) * 0.1)) * scaleFactor;
+          let isArm = !isLeg && Math.abs(v.x) >= tLim && v.y < armMaxHeight;
+
+          let isWeaponOrShield = false;
+          if (currentRace === 'dwarf' || currentRace === 'giant' || currentRace === 'hobgoblin' || currentRace === 'elf') {
+              isWeaponOrShield = Math.abs(v.z) > 0.22 * scaleFactor;
+              if (currentRace === 'hobgoblin' && colors) {
+                  const idx = i / 3;
+                  const r = colors[idx * 3];
+                  const g = colors[idx * 3 + 1];
+                  const b = colors[idx * 3 + 2];
+                  const isWood = Math.abs(r - 0.178) < 0.05 && Math.abs(g - 0.144) < 0.05 && Math.abs(b - 0.041) < 0.05;
+                  const isMetal = (Math.abs(r - 0.477) < 0.05 && Math.abs(g - 0.477) < 0.05 && Math.abs(b - 0.477) < 0.05) ||
+                                  (Math.abs(r - 0.258) < 0.05 && Math.abs(g - 0.258) < 0.05 && Math.abs(b - 0.258) < 0.05);
+                  if (isWood || isMetal) {
+                      isWeaponOrShield = true;
+                  }
+              }
+              if (isWeaponOrShield) {
+                  isLeg = false;
+                  isArm = true;
+              }
+          }
+
+          if (currentRace === 'dwarf' && colors) {
+              const idx = i / 3;
+              const r = colors[idx * 3];
+              const g = colors[idx * 3 + 1];
+              const b = colors[idx * 3 + 2];
+              const isSkin = (Math.abs(r - 0.717) < 0.05 && Math.abs(g - 0.504) < 0.05 && Math.abs(b - 0.377) < 0.05) ||
+                             (Math.abs(r - 0.472) < 0.05 && Math.abs(g - 0.218) < 0.05 && Math.abs(b - 0.118) < 0.05);
+              const isMetal = (Math.abs(r - 0.477) < 0.05 && Math.abs(g - 0.477) < 0.05 && Math.abs(b - 0.477) < 0.05) ||
+                              (Math.abs(r - 0.516) < 0.05 && Math.abs(g - 0.516) < 0.05 && Math.abs(b - 0.516) < 0.05) ||
+                              (Math.abs(r - 0.194) < 0.05 && Math.abs(g - 0.194) < 0.05 && Math.abs(b - 0.194) < 0.05) ||
+                              (Math.abs(r - 0.231) < 0.05 && Math.abs(g - 0.231) < 0.05 && Math.abs(b - 0.231) < 0.05);
+              const isHandle = (Math.abs(r - 0.117) < 0.05 && Math.abs(g - 0.059) < 0.05 && Math.abs(b - 0.008) < 0.05) ||
+                               (Math.abs(r - 0.012) < 0.05 && Math.abs(g - 0.004) < 0.05 && Math.abs(b - 0.0005) < 0.05);
+              if (v.y >= 0.4 * scaleFactor && v.y < 0.9 && Math.abs(v.x) >= 0.11 && (isSkin || isMetal || isHandle)) {
+                  isLeg = false;
+                  isArm = true;
+              }
+          }
+
+          if (currentRace === 'hobgoblin' && colors) {
+              const idx = i / 3;
+              const r = colors[idx * 3];
+              const g = colors[idx * 3 + 1];
+              const b = colors[idx * 3 + 2];
+              const isSkin = Math.abs(r - 0.439) < 0.05 && Math.abs(g - 0.222) < 0.05 && Math.abs(b - 0.029) < 0.05;
+              const isWood = Math.abs(r - 0.178) < 0.05 && Math.abs(g - 0.144) < 0.05 && Math.abs(b - 0.041) < 0.05;
+              const isMetal = (Math.abs(r - 0.477) < 0.05 && Math.abs(g - 0.477) < 0.05 && Math.abs(b - 0.477) < 0.05) ||
+                              (Math.abs(r - 0.258) < 0.05 && Math.abs(g - 0.258) < 0.05 && Math.abs(b - 0.258) < 0.05);
+              if (v.y >= 0.35 * scaleFactor && v.y < 0.85 * scaleFactor && (isSkin || isWood || isMetal)) {
+                  isLeg = false;
+                  isArm = true;
+              }
+          }
+
+          if (currentRace === 'elf' && colors) {
+              const idx = i / 3;
+              const r = colors[idx * 3];
+              const g = colors[idx * 3 + 1];
+              const b = colors[idx * 3 + 2];
+              const isSleeve = Math.abs(r - 0.236) < 0.05 && Math.abs(g - 0.132) < 0.05 && Math.abs(b - 0.107) < 0.05;
+              const isSkin = (Math.abs(r - 0.754) < 0.05 && Math.abs(g - 0.710) < 0.05 && Math.abs(b - 0.684) < 0.05) ||
+                             (Math.abs(r - 0.699) < 0.05 && Math.abs(g - 0.646) < 0.05 && Math.abs(b - 0.613) < 0.05);
+              const isShieldOrHilt = (Math.abs(r - 0.156) < 0.05 && Math.abs(g - 0.156) < 0.05 && Math.abs(b - 0.156) < 0.05) ||
+                                     (Math.abs(r - 0.188) < 0.05 && Math.abs(g - 0.188) < 0.05 && Math.abs(b - 0.188) < 0.05) ||
+                                     (Math.abs(r - 0.219) < 0.05 && Math.abs(g - 0.219) < 0.05 && Math.abs(b - 0.219) < 0.05);
+              const isEnergy = (Math.abs(r - 0.484) < 0.05 && Math.abs(g - 0.766) < 0.05 && Math.abs(b - 0.713) < 0.05) ||
+                               (Math.abs(r - 0.648) < 0.05 && Math.abs(g - 0.789) < 0.05 && Math.abs(b - 0.763) < 0.05) ||
+                               (Math.abs(r - 0.398) < 0.05 && Math.abs(g - 0.727) < 0.05 && Math.abs(b - 0.696) < 0.05) ||
+                               (Math.abs(r - 0.289) < 0.05) || (Math.abs(r - 0.238) < 0.05);
+              const isLeather = (Math.abs(r - 0.480) < 0.05 && Math.abs(g - 0.310) < 0.05 && Math.abs(b - 0.160) < 0.05) ||
+                                (Math.abs(r - 0.419) < 0.05 && Math.abs(g - 0.248) < 0.05 && Math.abs(b - 0.097) < 0.05);
+              if (v.y >= 0.4 * scaleFactor && v.y < 0.9 * scaleFactor && Math.abs(v.x) >= 0.15 * scaleFactor && (isSleeve || isSkin || isShieldOrHilt || isEnergy || isLeather)) {
+                  isLeg = false;
+                  isArm = true;
+              }
+          }
 
           if (isArm) {
             const left = v.x > 0;
@@ -1109,7 +1205,7 @@ function init() {
               v.sub(jS).applyAxisAngle(yAxis, yRot).add(jS);
             }
 
-            if (v.y < 1.05 * scaleFactor) {
+            if (v.y < jE.y || isWeaponOrShield) {
               v.sub(jE).applyAxisAngle(xAxis, eA).add(jE);
             }
             v.sub(jS).applyAxisAngle(xAxis, sA).add(jS);
