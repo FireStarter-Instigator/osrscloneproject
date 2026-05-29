@@ -1,0 +1,14 @@
+{
+  "name": "osrscloneproject",
+  "version": "1.0.0",
+  "description": "OSRS 3D WebGL Clone Project",
+  "scripts": {
+    "start": "npx http-server -p 8090"
+  },
+  "dependencies": {
+    "3d-tiles-renderer": "^0.4.24"
+  },
+  "devDependencies": {
+    "http-server": "^14.1.1"
+  }
+}

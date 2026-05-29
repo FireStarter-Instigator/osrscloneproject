@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #111; color: #eee; font-family: monospace; overflow: hidden; }
+  canvas { display: block; touch-action: none; }
+  #hud { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.6); padding: 10px; border-radius: 5px; pointer-events: none; white-space: pre-wrap; font-size: 11px; z-index: 10; }
+  #hint { position: absolute; bottom: 10px; width: 100%; text-align: center; pointer-events: none; color: #888; font-size: 11px; }
+  
+  #editor { position: absolute; top: 10px; right: 10px; bottom: 10px; width: 280px; background: rgba(0,0,0,0.8); padding: 15px; border-radius: 8px; border: 1px solid #444; overflow-y: auto; display: flex; flex-direction: column; }
+  .section { margin-bottom: 15px; border-bottom: 1px solid #333; padding-bottom: 10px; }
+  .section-title { font-weight: bold; color: #4CAF50; margin-bottom: 8px; font-size: 12px; text-transform: uppercase; }
+  
+  .row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; font-size: 10px; color: #bbb; }
+  .row input, .row select { flex: 1; margin: 0 8px; background: #222; color: #eee; border: 1px solid #444; padding: 2px; }
+  .row span { width: 35px; text-align: right; color: #eee; }
+  
+  .btn { background: #333; border: 1px solid #555; color: #eee; padding: 4px 8px; cursor: pointer; border-radius: 3px; font-family: monospace; font-size: 10px; transition: all 0.2s; }
+  .btn:hover { background: #444; border-color: #777; }
+  .btn.active { background: #4CAF50 !important; color: white; border-color: #66bb6a; }
+  .btn.danger { color: #ff8a80; border-color: #c62828; }
+  
+  #timeline { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 5px; }
+  .frame-pill { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; background: #222; border: 1px solid #444; cursor: pointer; font-size: 10px; border-radius: 4px; }
+  .frame-pill.active { background: #4CAF50; border-color: white; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body>
+<div id="hud">Initializing Editor...</div>
+<div id="hint">L-Click: Move | R-Drag: Orbit | Middle-Drag: Pan</div>
+
+<div id="editor">
+  <div class="section">
+    <div class="section-title">Race Selection</div>
+    <div class="row">
+      Race
+      <select id="raceSelect">
+        <option value="human">Human</option>
+        <option value="dwarf">Dwarf</option>
+        <option value="elf">Elf</option>
+        <option value="goblin">Goblin</option>
+        <option value="giant">Giant</option>
+        <option value="hobgoblin">Hobgoblin</option>
+      </select>
+    </div>
+    <div id="goblinArmSection" style="display:none; margin-top:8px;">
+      <div class="row">Arm Z-Rot <input type="range" id="goblinArmSlider" min="0" max="157" value="66" style="margin:0 8px;"> <span id="valGoblinArm">0.66</span></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Playback</div>
+    <div style="display:flex; gap:5px;">
+        <button id="btnPlayPause" class="btn active">PAUSE</button>
+        <button id="btnDebug" class="btn">DEBUG</button>
+        <button id="btnSnap" class="btn active">SNAP: ON</button>
+    </div>
+    <div class="row" style="margin-top:8px;">
+        Speed <input type="range" id="animSpeed" min="0" max="100" value="15" style="margin:0 8px;"> <span id="valSpeed">0.15</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Timeline</div>
+    <div id="timeline">
+        <!-- Frame pills generated here -->
+    </div>
+    <div style="display:flex; gap:5px; margin-top:10px;">
+        <button id="btnAddFrame" class="btn">+ KEY</button>
+        <button id="btnDelFrame" class="btn danger">DELETE</button>
+        <button id="btnMirror" class="btn">MIRROR (L->R)</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Pose: Legs (Left)</div>
+    <div class="row">Hip Swing <input type="range" class="pose-input" data-joint="lHip" min="-150" max="150" value="0"> <span data-val="lHip">0.0</span></div>
+    <div class="row">Knee Bend <input type="range" class="pose-input" data-joint="lKnee" min="-200" max="20" value="0"> <span data-val="lKnee">0.0</span></div>
+    <div class="row">Ankle Flex <input type="range" class="pose-input" data-joint="lAnkle" min="-100" max="100" value="0"> <span data-val="lAnkle">0.0</span></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Pose: Legs (Right)</div>
+    <div class="row">Hip Swing <input type="range" class="pose-input" data-joint="rHip" min="-150" max="150" value="0"> <span data-val="rHip">0.0</span></div>
+    <div class="row">Knee Bend <input type="range" class="pose-input" data-joint="rKnee" min="-200" max="20" value="0"> <span data-val="rKnee">0.0</span></div>
+    <div class="row">Ankle Flex <input type="range" class="pose-input" data-joint="rAnkle" min="-100" max="100" value="0"> <span data-val="rAnkle">0.0</span></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Pose: Arms & Body</div>
+    <div class="row">L Shldr Swing <input type="range" class="pose-input" data-joint="lShldr" min="-150" max="150" value="0"> <span data-val="lShldr">0.0</span></div>
+    <div class="row">L Elbow Bend <input type="range" class="pose-input" data-joint="lElbow" min="0" max="250" value="0"> <span data-val="lElbow">0.0</span></div>
+    <div class="row">R Shldr Swing <input type="range" class="pose-input" data-joint="rShldr" min="-150" max="150" value="0"> <span data-val="rShldr">0.0</span></div>
+    <div class="row">R Elbow Bend <input type="range" class="pose-input" data-joint="rElbow" min="0" max="250" value="0"> <span data-val="rElbow">0.0</span></div>
+    <div class="row">Body Bob <input type="range" class="pose-input" data-joint="bob" min="-20" max="20" value="0"> <span data-val="bob">0.0</span></div>
+  </div>
+
+  <div class="section" style="border:none;">
+    <button id="btnExport" class="btn" style="width:100%; margin-bottom:5px;">EXPORT ANIMATION JSON</button>
+    <button id="btnImport" class="btn" style="width:100%;">IMPORT ANIMATION JSON</button>
+    <input type="file" id="fileInput" style="display:none;" accept=".json">
+  </div>
+</div>
+
+<script>
+function init() {
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  try {
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+  } catch (e) {
+    document.body.innerHTML = "<div style='padding:20px;'><h2>WebGL Error</h2><p>Browser failed to start 3D. Try Chrome/Safari on your laptop or phone.</p></div>";
+    return;
+  }
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x7ec8e3);
+  scene.fog = new THREE.Fog(0x7ec8e3, 35, 90);
+
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+  scene.add(new THREE.AmbientLight(0xffffff, 1.0));
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(1000, 1000).rotateX(-Math.PI/2),
+    new THREE.MeshLambertMaterial({ color: 0x4a7a26 })
+  );
+  scene.add(ground);
+
+  const playerPivot = new THREE.Group();
+  scene.add(playerPivot);
+
+  // --- EDITOR STATE ---
+  let status = "Loading Model...";
+  let isDebug = false;
+  let isPlaying = false; // Start paused for editing
+  let animSpeed = 0.15;
+  let animTime = 0;
+  let useSnap = true;
+
+  const playerPos = new THREE.Vector3();
+  const targetPos = new THREE.Vector3();
+  let isMoving = false;
+  let walkWeight = 0;
+
+  let playerModel = null;
+  let morphMeshes = [];
+
+  let currentRace = 'human';
+  let yOffset = -0.57;
+  let goblinArmZRot = 0.66;
+
+  const RACE_MODELS = {
+    human: 'assets/races/humans/anim_819.gltf',
+    dwarf: 'assets/races/dwarfs/dwarf.gltf',
+    elf:   'assets/races/elfs/elf.gltf',
+    goblin:'assets/races/goblins/goblin.gltf',
+    giant: 'assets/races/giants/giant.gltf',
+    hobgoblin: 'assets/races/hobgoblins/hobgoblin.gltf'
+  };
+  const RACE_Y_OFFSETS = { human: -0.57, dwarf: 0, elf: 0, goblin: 0.3, giant: 0, hobgoblin: 0 };
+
+  // DEFAULT POSE
+  const emptyPose = {
+    lHip: 0, lKnee: 0, lAnkle: 0,
+    rHip: 0, rKnee: 0, rAnkle: 0,
+    lShldr: 0, lElbow: 0,
+    rShldr: 0, rElbow: 0,
+    bob: 0
+  };
+
+  let frames = [ JSON.parse(JSON.stringify(emptyPose)) ];
+  let currentFrameIdx = 0;
+
+  function updateUI() {
+    const pose = frames[currentFrameIdx];
+    document.querySelectorAll('.pose-input').forEach(input => {
+        const joint = input.dataset.joint;
+        input.value = pose[joint] || 0;
+        document.querySelector(`[data-val="${joint}"]`).innerText = (input.value / 100).toFixed(1);
+    });
+
+    const timeline = document.getElementById('timeline');
+    timeline.innerHTML = '';
+    frames.forEach((_, i) => {
+        const pill = document.createElement('div');
+        pill.className = `frame-pill ${i === currentFrameIdx ? 'active' : ''}`;
+        pill.innerText = i + 1;
+        pill.onclick = () => { currentFrameIdx = i; updateUI(); };
+        timeline.appendChild(pill);
+    });
+
+    document.getElementById('btnPlayPause').innerText = isPlaying ? "PAUSE" : "PLAY";
+    document.getElementById('btnPlayPause').classList.toggle('active', isPlaying);
+    document.getElementById('btnSnap').classList.toggle('active', useSnap);
+    document.getElementById('btnSnap').innerText = "SNAP: " + (useSnap ? "ON" : "OFF");
+  }
+
+  // --- UI EVENT HANDLERS ---
+  document.querySelectorAll('.pose-input').forEach(input => {
+    input.oninput = (e) => {
+        const joint = e.target.dataset.joint;
+        frames[currentFrameIdx][joint] = parseInt(e.target.value);
+        document.querySelector(`[data-val="${joint}"]`).innerText = (e.target.value / 100).toFixed(1);
+    };
+  });
+
+  document.getElementById('btnAddFrame').onclick = () => {
+    const newFrame = JSON.parse(JSON.stringify(frames[currentFrameIdx]));
+    frames.splice(currentFrameIdx + 1, 0, newFrame);
+    currentFrameIdx++;
+    updateUI();
+  };
+
+  document.getElementById('btnDelFrame').onclick = () => {
+    if (frames.length > 1) {
+        frames.splice(currentFrameIdx, 1);
+        currentFrameIdx = Math.max(0, currentFrameIdx - 1);
+        updateUI();
+    }
+  };
+
+  document.getElementById('btnPlayPause').onclick = () => { isPlaying = !isPlaying; updateUI(); };
+  document.getElementById('btnSnap').onclick = () => { useSnap = !useSnap; updateUI(); };
+  document.getElementById('btnDebug').onclick = (e) => {
+    isDebug = !isDebug;
+    e.target.innerText = "DEBUG: " + (isDebug ? "ON" : "OFF");
+    e.target.classList.toggle('active', isDebug);
+    updateMaterials();
+  };
+
+  document.getElementById('animSpeed').oninput = (e) => {
+    animSpeed = e.target.value / 100;
+    document.getElementById('valSpeed').innerText = animSpeed.toFixed(2);
+  };
+
+  document.getElementById('btnMirror').onclick = () => {
+    const f = frames[currentFrameIdx];
+    f.rHip = -f.lHip; f.rKnee = f.lKnee; f.rAnkle = f.lAnkle;
+    f.rShldr = -f.lShldr; f.rElbow = f.lElbow;
+    updateUI();
+  };
+
+  document.getElementById('btnExport').onclick = () => {
+    const data = JSON.stringify(frames, null, 2);
+    const blob = new Blob([data], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'animation.json'; a.click();
+  };
+
+  const fileInput = document.getElementById('fileInput');
+  document.getElementById('btnImport').onclick = () => fileInput.click();
+  fileInput.onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+        try {
+            const data = JSON.parse(event.target.result);
+            if (Array.isArray(data) && data.length > 0) {
+                frames = data;
+                currentFrameIdx = 0;
+                updateUI();
+                status = "Animation Imported";
+            }
+        } catch (err) {
+            status = "Import Error: Invalid JSON";
+            console.error(err);
+        }
+    };
+    reader.readAsText(file);
+    fileInput.value = ""; // Reset for next import
+  };
+
+  document.getElementById('raceSelect').onchange = (e) => {
+    loadModelFile(e.target.value);
+  };
+
+  document.getElementById('goblinArmSlider').oninput = (e) => {
+    goblinArmZRot = parseFloat(e.target.value) / 100;
+    document.getElementById('valGoblinArm').innerText = goblinArmZRot.toFixed(2);
+  };
+
+  function updateMaterials() {
+    morphMeshes.forEach(mesh => {
+      mesh.material = new THREE.MeshBasicMaterial({ 
+        vertexColors: true, 
+        side: THREE.DoubleSide, 
+        wireframe: isDebug,
+        morphTargets: true 
+      });
+    });
+  }
+
+  function loadModelFile(race) {
+    currentRace = race;
+    const url = RACE_MODELS[race];
+    yOffset = RACE_Y_OFFSETS[race] || 0;
+    
+    document.getElementById('raceSelect').value = race;
+    const goblinArmSec = document.getElementById('goblinArmSection');
+    if (goblinArmSec) {
+      goblinArmSec.style.display = (race === 'goblin') ? 'block' : 'none';
+    }
+
+    status = "Loading " + race + "...";
+    const loader = new THREE.GLTFLoader();
+    loader.load(url + '?v=' + Date.now(), (gltf) => {
+      if (playerModel) {
+        playerPivot.remove(playerModel);
+        playerModel.traverse(child => { if (child.isMesh) { child.geometry.dispose(); child.material.dispose(); } });
+      }
+      playerModel = new THREE.Group();
+      morphMeshes = [];
+      const model = gltf.scene;
+      
+      let height = 1.45;
+      if (race === 'giant') height = 2.73;
+      else if (race === 'hobgoblin') height = 1.21;
+      else if (race === 'goblin') height = 1.23;
+      else if (race === 'dwarf') height = 1.20;
+      playerPivot.userData.modelHeight = height;
+
+      const bbox = new THREE.Box3().setFromObject(model);
+      const center = bbox.getCenter(new THREE.Vector3());
+      model.position.set(-center.x, -bbox.min.y, -center.z);
+      
+      model.traverse(child => {
+        if (child.isMesh) {
+          child.frustumCulled = false;
+          child.userData.originalPositions = new Float32Array(child.geometry.attributes.position.array);
+          child.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, morphTargets: true });
+          morphMeshes.push(child);
+        }
+      });
+      playerModel.add(model);
+      playerPivot.add(playerModel);
+      status = race.toUpperCase() + " Loaded";
+      updateUI();
+    });
+  }
+
+  loadModelFile('human');
+
+  function moveTo(x, y) {
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+    raycaster.setFromCamera(mouse, camera);
+    const intersect = new THREE.Vector3();
+    if (raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), intersect)) {
+      targetPos.copy(intersect);
+      isMoving = true;
+    }
+  }
+
+  window.addEventListener('mousedown', e => { 
+    if (e.target.closest('#editor') || e.target.closest('#hud')) return;
+    if(e.button === 0) moveTo(e.clientX, e.clientY); 
+  });
+  
+  let camAngle = Math.PI * 0.75, camPitch = 0.6, camDist = 18;
+  let isDragging = false, lastMouseX = 0, lastMouseY = 0;
+  window.addEventListener('wheel', e => { camDist = Math.max(1, Math.min(100, camDist + e.deltaY * 0.02)); }, { passive: true });
+  window.addEventListener('mousedown', e => { 
+    if(e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if(e.button === 2) { isDragging = true; lastMouseX = e.clientX; lastMouseY = e.clientY; }
+  });
+  window.addEventListener('mousemove', e => {
+    if (isDragging) {
+      camAngle -= (e.clientX - lastMouseX) * 0.01;
+      camPitch = Math.max(0.1, Math.min(1.4, camPitch - (e.clientY - lastMouseY) * 0.01));
+      lastMouseX = e.clientX; lastMouseY = e.clientY;
+    }
+  });
+  window.addEventListener('mouseup', e => { if(e.button === 2) isDragging = false; });
+  window.addEventListener('contextmenu', e => e.preventDefault());
+
+  function animate() {
+    requestAnimationFrame(animate);
+    
+    if (isMoving) {
+      const dir = new THREE.Vector3().subVectors(targetPos, playerPos);
+      if (dir.length() > 0.15) {
+        playerPivot.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI;
+        playerPos.addScaledVector(dir.normalize(), 0.15);
+        walkWeight = Math.min(1, walkWeight + 0.2);
+      } else {
+        isMoving = false;
+        if (useSnap) walkWeight = 0;
+      }
+    } else {
+        walkWeight = Math.max(0, walkWeight - 0.2);
+    }
+    playerPivot.position.set(playerPos.x, playerPos.y + yOffset, playerPos.z);
+
+    if (isPlaying) animTime += animSpeed;
+    
+    // --- KEYFRAME INTERPOLATION ---
+    let pose;
+    if (isPlaying && frames.length > 1) {
+        const total = frames.length;
+        const progress = (animTime * 0.1) % total;
+        const idxA = Math.floor(progress);
+        const idxB = (idxA + 1) % total;
+        const alpha = progress - idxA;
+        
+        pose = {};
+        for (let joint in emptyPose) {
+            pose[joint] = frames[idxA][joint] * (1 - alpha) + frames[idxB][joint] * alpha;
+        }
+    } else {
+        pose = frames[currentFrameIdx];
+    }
+
+    const influence = isMoving ? walkWeight : 1.0;
+
+    if (morphMeshes.length > 0) {
+        const p = {};
+        for (let k in pose) p[k] = (pose[k] / 100); // Scale down to radians-ish
+
+        const scaleFactor = (playerPivot.userData.modelHeight || 1.45) / 1.45;
+
+        const jLHip = new THREE.Vector3(0.12 * scaleFactor, 0.8 * scaleFactor, 0);
+        const jRHip = new THREE.Vector3(-0.12 * scaleFactor, 0.8 * scaleFactor, 0);
+        const jLKnee = new THREE.Vector3(0.12 * scaleFactor, 0.4 * scaleFactor, 0);
+        const jRKnee = new THREE.Vector3(-0.12 * scaleFactor, 0.4 * scaleFactor, 0);
+        const jLShoulder = new THREE.Vector3(0.2 * scaleFactor, 1.25 * scaleFactor, 0);
+        const jRShoulder = new THREE.Vector3(-0.2 * scaleFactor, 1.25 * scaleFactor, 0);
+        const jLElbow = new THREE.Vector3(0.2 * scaleFactor, 1.05 * scaleFactor, 0);
+        const jRElbow = new THREE.Vector3(-0.2 * scaleFactor, 1.05 * scaleFactor, 0);
+        const xAxis = new THREE.Vector3(1, 0, 0);
+
+        const bobVal = p.bob * scaleFactor * influence;
+
+        let legWidthLimit = 0.2 * scaleFactor;
+        let legHeightLimit = 0.8 * scaleFactor;
+        let armMinHeight = 0.8 * scaleFactor;
+        let armMaxHeight = 1.4 * scaleFactor;
+
+        if (currentRace === 'giant') {
+          legWidthLimit = 0.6 * scaleFactor;
+          legHeightLimit = 0.75 * scaleFactor;
+          armMinHeight = 0.75 * scaleFactor;
+        } else if (currentRace === 'hobgoblin') {
+          legWidthLimit = 0.35 * scaleFactor;
+        } else if (currentRace === 'dwarf') {
+          legWidthLimit = 0.3 * scaleFactor;
+        } else if (currentRace === 'goblin') {
+          legWidthLimit = 0.45 * scaleFactor;
+        }
+
+        morphMeshes.forEach(mesh => {
+            const positions = mesh.geometry.attributes.position.array;
+            const origPos = mesh.userData.originalPositions;
+            
+            for (let i = 0; i < positions.length; i += 3) {
+                if (currentRace !== 'human' && origPos[i+1] < -0.01) {
+                    positions[i] = 0;
+                    positions[i+1] = 0;
+                    positions[i+2] = 0;
+                    continue;
+                }
+
+                const v = new THREE.Vector3(origPos[i], origPos[i+1], origPos[i+2]);
+                const isLeg = v.y < legHeightLimit && Math.abs(v.x) < legWidthLimit;
+                const tLim = (0.13 + Math.max(0, (v.y - armMinHeight) * 0.1)) * scaleFactor;
+                const isArm = !isLeg && Math.abs(v.x) >= tLim && v.y < armMaxHeight;
+                
+                if (isArm) {
+                    const left = v.x > 0;
+                    const jS = left ? jLShoulder : jRShoulder;
+                    const jE = left ? jLElbow : jRElbow;
+                    
+                    if (currentRace === 'goblin') {
+                        const zAxis = new THREE.Vector3(0, 0, 1);
+                        const defaultDownRot = left ? -goblinArmZRot : goblinArmZRot;
+                        v.sub(jS).applyAxisAngle(zAxis, defaultDownRot).add(jS);
+                    }
+
+                    const shoulderAngle = (left ? p.lShldr : p.rShldr) * influence;
+                    const elbowAngle = (left ? p.lElbow : p.rElbow) * influence;
+                    
+                    if (v.y < 1.05 * scaleFactor) v.sub(jE).applyAxisAngle(xAxis, elbowAngle).add(jE);
+                    v.sub(jS).applyAxisAngle(xAxis, shoulderAngle).add(jS);
+                } else if (isLeg) {
+                    const isL = v.x > 0;
+                    const h = (isL ? p.lHip : p.rHip) * influence;
+                    const k = (isL ? p.lKnee : p.rKnee) * influence;
+                    const jKn = isL ? jLKnee : jRKnee;
+                    const jH = isL ? jLHip : jRHip;
+                    if (v.y < 0.42 * scaleFactor) {
+                        v.sub(jKn).applyAxisAngle(xAxis, k).add(jKn);
+                    }
+                    v.sub(jH).applyAxisAngle(xAxis, h).add(jH);
+                }
+                v.y += bobVal;
+                positions[i] = v.x; positions[i+1] = v.y; positions[i+2] = v.z;
+            }
+            mesh.geometry.attributes.position.needsUpdate = true;
+        });
+    }
+
+    const tx = playerPos.x + Math.sin(camAngle) * Math.cos(camPitch) * camDist;
+    const ty = playerPos.y + Math.sin(camPitch) * camDist;
+    const tz = playerPos.z + Math.cos(camAngle) * Math.cos(camPitch) * camDist;
+    camera.position.set(tx, ty, tz);
+    camera.lookAt(playerPos.x, playerPos.y + 1, playerPos.z);
+    hud.innerText = `${status}\nRace: ${currentRace.toUpperCase()}\nFrames: ${frames.length}\nCurrent: ${currentFrameIdx + 1}\nMoving: ${isMoving}`;
+    renderer.render(scene, camera);
+  }
+  animate();
+}
+window.onload = init;
+</script>
+</body>
+</html>
