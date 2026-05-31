@@ -32,18 +32,81 @@
     </select>
   </div>
   <div id="goblinArmSection" style="display:none; margin-bottom:8px;">
-    <div style="font-size:9px; color:#888;">Arm Z-Rot: <span id="valGoblinArm">0.66</span></div>
+    <div style="display:flex; justify-content:space-between; font-size:9px; color:#888; margin-bottom: 2px;">
+      <span>Arm Z-Rot: <span id="valGoblinArm">0.66</span> <span id="lblGoblinArmLock" style="color:#4CAF50;">(Auto)</span></span>
+      <span id="btnGoblinArmReset" style="color:#ff8c00; cursor:pointer; display:none; text-decoration:underline;">Reset</span>
+    </div>
     <input type="range" id="goblinArmSlider" min="0" max="157" value="66" style="width:100%;">
+  </div>
+  <div id="runArmStrideSection" style="display:none; margin-bottom:8px;">
+    <div style="display:flex; justify-content:space-between; font-size:9px; color:#888; margin-bottom: 2px;">
+      <span>Run Arm Stride: <span id="valRunArmStride">1.00</span> <span id="lblRunArmStrideLock" style="color:#4CAF50;">(Auto)</span></span>
+      <span id="btnRunArmStrideReset" style="color:#ff8c00; cursor:pointer; display:none; text-decoration:underline;">Reset</span>
+    </div>
+    <input type="range" id="runArmStrideSlider" min="0" max="200" value="100" style="width:100%;">
+  </div>
+  <div id="runArmHeightSection" style="display:none; margin-bottom:8px;">
+    <div style="display:flex; justify-content:space-between; font-size:9px; color:#888; margin-bottom: 2px;">
+      <span>Run Arm Height: <span id="valRunArmHeight">1.00</span> <span id="lblRunArmHeightLock" style="color:#4CAF50;">(Auto)</span></span>
+      <span id="btnRunArmHeightReset" style="color:#ff8c00; cursor:pointer; display:none; text-decoration:underline;">Reset</span>
+    </div>
+    <input type="range" id="runArmHeightSlider" min="0" max="200" value="100" style="width:100%;">
+  </div>
+  <div id="runShoulderOffsetSection" style="display:none; margin-bottom:8px;">
+    <div style="display:flex; justify-content:space-between; font-size:9px; color:#888; margin-bottom: 2px;">
+      <span>Run Shoulder: <span id="valRunShoulderOffset">0.00</span> <span id="lblRunShoulderOffsetLock" style="color:#4CAF50;">(Auto)</span></span>
+      <span id="btnRunShoulderOffsetReset" style="color:#ff8c00; cursor:pointer; display:none; text-decoration:underline;">Reset</span>
+    </div>
+    <input type="range" id="runShoulderOffsetSlider" min="-100" max="100" value="0" style="width:100%;">
+  </div>
+  <div id="giantControlsSection" style="display:none; margin-top:6px; border:1px solid #555; border-radius:4px; padding:6px;">
+    <div style="font-size:10px; color:#ff8c00; font-weight:bold; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px;">Giant Shoulder Controls</div>
+    <div style="margin-bottom:8px;">
+      <div style="display:flex; justify-content:space-between; font-size:9px; color:#888; margin-bottom: 2px;">
+        <span>Shoulder Height: <span id="valGiantShoulderHeight">0.00</span></span>
+        <span id="btnGiantShoulderHeightReset" style="color:#ff8c00; cursor:pointer; display:none; text-decoration:underline;">Reset</span>
+      </div>
+      <input type="range" id="giantShoulderHeightSlider" min="-50" max="100" value="0" style="width:100%;">
+    </div>
+    <div style="margin-bottom:8px;">
+      <div style="display:flex; justify-content:space-between; font-size:9px; color:#888; margin-bottom: 2px;">
+        <span>Arm Rotation: <span id="valGiantArmRotation">0.00</span></span>
+        <span id="btnGiantArmRotationReset" style="color:#ff8c00; cursor:pointer; display:none; text-decoration:underline;">Reset</span>
+      </div>
+      <input type="range" id="giantArmRotationSlider" min="-30" max="30" value="0" style="width:100%;">
+    </div>
+  </div>
+  <div id="runStatureLimitSection" style="display:none; margin-bottom:8px;">
+    <div style="display:flex; justify-content:space-between; font-size:9px; color:#888; margin-bottom: 2px;">
+      <span>Run Cut-off: <span id="valRunStatureLimit">3.00</span>s <span id="lblRunStatureLimitLock" style="color:#4CAF50;">(Auto)</span></span>
+      <span id="btnRunStatureLimitReset" style="color:#ff8c00; cursor:pointer; display:none; text-decoration:underline;">Reset</span>
+    </div>
+    <input type="range" id="runStatureLimitSlider" min="0" max="300" value="300" style="width:100%;">
   </div>
   
   <button id="debugToggle" class="btn">Debug: OFF</button>
   <button id="btnPlayWalk" class="btn" style="margin-left: 5px;">Test Walk: OFF</button>
   <button id="btnRun" class="btn" style="margin-left: 5px;">Run Mode: OFF</button>
+  <button id="btnPause" class="btn" style="margin-left: 5px;">Pause Anim</button>
   <div style="margin-top:8px; display:flex; gap:5px; border-top:1px solid #555; padding-top:8px;">
     <button id="btnWalkP1" class="btn active">Walk P1</button>
     <button id="btnWalkP2" class="btn">Walk P2</button>
   </div>
   <button id="btnRampPreview" class="btn" style="margin-top:8px; width:100%;">Ramp Preview (In-Place)</button>
+  
+  <div id="debugVertexGroups" style="margin-top: 10px; border-top: 1px solid #555; padding-top: 8px; display: none;">
+    <div style="font-weight: bold; margin-bottom: 5px; font-size: 10px; color: #aaa; text-transform: uppercase; letter-spacing: 0.5px;">Show Vertex Indices:</div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 11px; color: #ccc;">
+      <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;"><input type="checkbox" id="chkShowLArm" style="cursor: pointer;"><span style="color: #4db8ff; font-weight: bold;">Left Arm</span></label>
+      <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;"><input type="checkbox" id="chkShowRArm" style="cursor: pointer;"><span style="color: #ff4d4d; font-weight: bold;">Right Arm</span></label>
+      <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;"><input type="checkbox" id="chkShowTorso" style="cursor: pointer;"><span style="color: #ffffff; font-weight: bold;">Torso</span></label>
+      <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;"><input type="checkbox" id="chkShowHead" style="cursor: pointer;"><span style="color: #ff8c00; font-weight: bold;">Head</span></label>
+      <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;"><input type="checkbox" id="chkShowWeapon" style="cursor: pointer;"><span style="color: #ff00ff; font-weight: bold;">Weapon</span></label>
+      <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;"><input type="checkbox" id="chkShowOffhand" style="cursor: pointer;"><span style="color: #00ffff; font-weight: bold;">Offhand</span></label>
+      <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;"><input type="checkbox" id="chkShowLegs" style="cursor: pointer;"><span style="color: #adff2f; font-weight: bold;">Legs</span></label>
+      <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;"><input type="checkbox" id="chkShowFeet" style="cursor: pointer;"><span style="color: #ffd700; font-weight: bold;">Feet</span></label>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -91,6 +154,78 @@ function init() {
   let currentRace = 'human';
   let yOffset = -0.57;
   let goblinArmZRot = 0.66;
+  let runArmHeightMult = 1.0;
+  let runArmPeakHeight = 1.0;
+  let runShoulderOffset = 0.0;
+  let runStatureLimit = 3.0;
+  // Giant-specific shoulder controls
+  let giantShoulderHeightOffset = 0.0;  // shifts shoulder joint Y position
+  let giantArmRotationOffset = 0.0;     // small rotation offset (clamped range)
+
+  let runArmStrideCustom = false;
+  let runArmHeightCustom = false;
+  let runShoulderOffsetCustom = false;
+  let runStatureLimitCustom = false;
+  let goblinArmZRotCustom = false;
+
+  const DEFAULT_RUN_STATURE_LIMIT = {
+    human: 3.0,
+    dwarf: 0.78,
+    elf: 2.37,
+    goblin: 2.34,
+    giant: 2.06,
+    hobgoblin: 2.28
+  };
+
+  const DEFAULT_RUN_ARM_MULT = {
+    human: 1.0,
+    dwarf: 0.27,
+    elf: 1.10,
+    goblin: 1.26,
+    giant: 1.21,
+    hobgoblin: 1.0
+  };
+  const DEFAULT_RUN_ARM_PEAK_HEIGHT = {
+    human: 1.0,
+    dwarf: 1.0,
+    elf: 1.06,
+    goblin: 1.0,
+    giant: 1.01,
+    hobgoblin: 0.25
+  };
+  const DEFAULT_RUN_SHOULDER_OFFSET = {
+    human: 0.0,
+    dwarf: -0.01,
+    elf: 0.30,
+    goblin: -0.18,
+    giant: 0.08,
+    hobgoblin: 0.0
+  };
+
+  function updateSliderDisplay(idPrefix, value, isCustom, defaultValue) {
+    const slider = document.getElementById(idPrefix + 'Slider');
+    const valSpan = document.getElementById('val' + idPrefix.charAt(0).toUpperCase() + idPrefix.slice(1));
+    const lblLock = document.getElementById('lbl' + idPrefix.charAt(0).toUpperCase() + idPrefix.slice(1) + 'Lock');
+    const btnReset = document.getElementById('btn' + idPrefix.charAt(0).toUpperCase() + idPrefix.slice(1) + 'Reset');
+    
+    if (slider) {
+      if (idPrefix === 'goblinArm') {
+        slider.value = Math.round(value * 100);
+      } else {
+        slider.value = Math.round(value * 100);
+      }
+    }
+    if (valSpan) {
+      valSpan.innerText = value.toFixed(2);
+    }
+    if (lblLock) {
+      lblLock.innerText = isCustom ? "(Manual)" : "(Auto)";
+      lblLock.style.color = isCustom ? "#ff9800" : "#4CAF50";
+    }
+    if (btnReset) {
+      btnReset.style.display = isCustom ? "inline" : "none";
+    }
+  }
 
   const RACE_MODELS = {
     human: 'assets/races/humans/anim_819.gltf',
@@ -140,10 +275,84 @@ function init() {
     const url = RACE_MODELS[race];
     yOffset = RACE_Y_OFFSETS[race] || 0;
     
+    // Reset all custom flags so each race starts with its own defaults
+    runArmStrideCustom = false;
+    runArmHeightCustom = false;
+    runShoulderOffsetCustom = false;
+    runStatureLimitCustom = false;
+    goblinArmZRotCustom = false;
+    
     document.getElementById('raceSelect').value = race;
     const goblinArmSec = document.getElementById('goblinArmSection');
     if (goblinArmSec) {
       goblinArmSec.style.display = (race === 'goblin') ? 'block' : 'none';
+      if (!goblinArmZRotCustom) {
+        goblinArmZRot = 0.66;
+        updateSliderDisplay('goblinArm', goblinArmZRot, false, 0.66);
+      } else {
+        updateSliderDisplay('goblinArm', goblinArmZRot, true, 0.66);
+      }
+    }
+    const runArmStrideSec = document.getElementById('runArmStrideSection');
+    if (runArmStrideSec) {
+      runArmStrideSec.style.display = (race !== 'human') ? 'block' : 'none';
+      const defaultMult = DEFAULT_RUN_ARM_MULT[race] || 1.0;
+      if (!runArmStrideCustom) {
+        runArmHeightMult = defaultMult;
+        updateSliderDisplay('runArmStride', runArmHeightMult, false, defaultMult);
+      } else {
+        updateSliderDisplay('runArmStride', runArmHeightMult, true, defaultMult);
+      }
+    }
+    const runArmHeightSec = document.getElementById('runArmHeightSection');
+    if (runArmHeightSec) {
+      runArmHeightSec.style.display = (race !== 'human') ? 'block' : 'none';
+      const defaultHeight = DEFAULT_RUN_ARM_PEAK_HEIGHT[race] || 1.0;
+      if (!runArmHeightCustom) {
+        runArmPeakHeight = defaultHeight;
+        updateSliderDisplay('runArmHeight', runArmPeakHeight, false, defaultHeight);
+      } else {
+        updateSliderDisplay('runArmHeight', runArmPeakHeight, true, defaultHeight);
+      }
+    }
+    const runShoulderOffsetSec = document.getElementById('runShoulderOffsetSection');
+    if (runShoulderOffsetSec) {
+      runShoulderOffsetSec.style.display = (race !== 'human') ? 'block' : 'none';
+      const defaultOffset = DEFAULT_RUN_SHOULDER_OFFSET[race] || 0.0;
+      if (!runShoulderOffsetCustom) {
+        runShoulderOffset = defaultOffset;
+        updateSliderDisplay('runShoulderOffset', runShoulderOffset, false, defaultOffset);
+      } else {
+        updateSliderDisplay('runShoulderOffset', runShoulderOffset, true, defaultOffset);
+      }
+    }
+    // Giant controls visibility
+    const giantControlsSec = document.getElementById('giantControlsSection');
+    if (giantControlsSec) {
+      giantControlsSec.style.display = (race === 'giant') ? 'block' : 'none';
+      if (race !== 'giant') {
+        giantShoulderHeightOffset = 0.0;
+        giantArmRotationOffset = 0.0;
+      } else {
+        giantShoulderHeightOffset = -0.15;
+        giantArmRotationOffset = -0.07;
+      }
+      document.getElementById('giantShoulderHeightSlider').value = Math.round(giantShoulderHeightOffset * 100);
+      document.getElementById('valGiantShoulderHeight').innerText = giantShoulderHeightOffset.toFixed(2);
+      document.getElementById('giantArmRotationSlider').value = Math.round(giantArmRotationOffset * 100);
+      document.getElementById('valGiantArmRotation').innerText = giantArmRotationOffset.toFixed(2);
+    }
+
+    const runStatureLimitSec = document.getElementById('runStatureLimitSection');
+    if (runStatureLimitSec) {
+      runStatureLimitSec.style.display = (race !== 'human') ? 'block' : 'none';
+      const defaultLimit = DEFAULT_RUN_STATURE_LIMIT[race] || 3.0;
+      if (!runStatureLimitCustom) {
+        runStatureLimit = defaultLimit;
+        updateSliderDisplay('runStatureLimit', runStatureLimit, false, defaultLimit);
+      } else {
+        updateSliderDisplay('runStatureLimit', runStatureLimit, true, defaultLimit);
+      }
     }
 
     status = "Loading " + race + "...";
@@ -178,6 +387,58 @@ function init() {
         if (child.isMesh) {
           child.frustumCulled = false;
           child.userData.originalPositions = new Float32Array(child.geometry.attributes.position.array);
+          
+          const indexAttr = child.geometry.index;
+          if (indexAttr) {
+            const posAttr = child.geometry.attributes.position;
+            const numVerts = posAttr.count;
+            const index = indexAttr.array;
+            
+            const adj = Array.from({ length: numVerts }, () => []);
+            for (let i = 0; i < index.length; i += 3) {
+              const a = index[i];
+              const b = index[i+1];
+              const c = index[i+2];
+              if (a < numVerts && b < numVerts && c < numVerts) {
+                adj[a].push(b, c);
+                adj[b].push(a, c);
+                adj[c].push(a, b);
+              }
+            }
+            
+            const visited = new Set();
+            const components = [];
+            for (let i = 0; i < numVerts; i++) {
+              if (!visited.has(i)) {
+                const comp = [];
+                const queue = [i];
+                visited.add(i);
+                while (queue.length > 0) {
+                  const curr = queue.shift();
+                  comp.push(curr);
+                  for (const neighbor of adj[curr]) {
+                    if (!visited.has(neighbor)) {
+                      visited.add(neighbor);
+                      queue.push(neighbor);
+                    }
+                  }
+                }
+                components.push(comp);
+              }
+            }
+            
+            components.sort((a, b) => b.length - a.length);
+            
+            const vertexComponentMap = new Int32Array(numVerts);
+            vertexComponentMap.fill(-1);
+            components.forEach((comp, compIdx) => {
+              comp.forEach(vIdx => {
+                vertexComponentMap[vIdx] = compIdx;
+              });
+            });
+            child.userData.vertexComponentMap = vertexComponentMap;
+            child.userData.components = components;
+          }
           
           child.material = new THREE.MeshBasicMaterial({ 
             vertexColors: true, 
@@ -242,13 +503,103 @@ function init() {
 
   document.getElementById('goblinArmSlider').oninput = (e) => {
     goblinArmZRot = parseFloat(e.target.value) / 100;
-    document.getElementById('valGoblinArm').innerText = goblinArmZRot.toFixed(2);
+    goblinArmZRotCustom = true;
+    updateSliderDisplay('goblinArm', goblinArmZRot, true, 0.66);
+  };
+
+  document.getElementById('btnGoblinArmReset').onclick = () => {
+    goblinArmZRot = 0.66;
+    goblinArmZRotCustom = false;
+    updateSliderDisplay('goblinArm', goblinArmZRot, false, 0.66);
+  };
+
+  document.getElementById('runArmStrideSlider').oninput = (e) => {
+    runArmHeightMult = parseFloat(e.target.value) / 100;
+    runArmStrideCustom = true;
+    const defaultMult = DEFAULT_RUN_ARM_MULT[currentRace] || 1.0;
+    updateSliderDisplay('runArmStride', runArmHeightMult, true, defaultMult);
+  };
+
+  document.getElementById('btnRunArmStrideReset').onclick = () => {
+    const defaultMult = DEFAULT_RUN_ARM_MULT[currentRace] || 1.0;
+    runArmHeightMult = defaultMult;
+    runArmStrideCustom = false;
+    updateSliderDisplay('runArmStride', runArmHeightMult, false, defaultMult);
+  };
+
+  document.getElementById('runArmHeightSlider').oninput = (e) => {
+    runArmPeakHeight = parseFloat(e.target.value) / 100;
+    runArmHeightCustom = true;
+    const defaultHeight = DEFAULT_RUN_ARM_PEAK_HEIGHT[currentRace] || 1.0;
+    updateSliderDisplay('runArmHeight', runArmPeakHeight, true, defaultHeight);
+  };
+
+  document.getElementById('btnRunArmHeightReset').onclick = () => {
+    const defaultHeight = DEFAULT_RUN_ARM_PEAK_HEIGHT[currentRace] || 1.0;
+    runArmPeakHeight = defaultHeight;
+    runArmHeightCustom = false;
+    updateSliderDisplay('runArmHeight', runArmPeakHeight, false, defaultHeight);
+  };
+
+  document.getElementById('runShoulderOffsetSlider').oninput = (e) => {
+    runShoulderOffset = parseFloat(e.target.value) / 100;
+    runShoulderOffsetCustom = true;
+    const defaultOffset = DEFAULT_RUN_SHOULDER_OFFSET[currentRace] || 0.0;
+    updateSliderDisplay('runShoulderOffset', runShoulderOffset, true, defaultOffset);
+  };
+
+  document.getElementById('btnRunShoulderOffsetReset').onclick = () => {
+    const defaultOffset = DEFAULT_RUN_SHOULDER_OFFSET[currentRace] || 0.0;
+    runShoulderOffset = defaultOffset;
+    runShoulderOffsetCustom = false;
+    updateSliderDisplay('runShoulderOffset', runShoulderOffset, false, defaultOffset);
+  };
+
+  // Giant Shoulder Height — shifts the shoulder joint Y position
+  document.getElementById('giantShoulderHeightSlider').oninput = (e) => {
+    giantShoulderHeightOffset = parseFloat(e.target.value) / 100;
+    document.getElementById('valGiantShoulderHeight').innerText = giantShoulderHeightOffset.toFixed(2);
+    document.getElementById('btnGiantShoulderHeightReset').style.display = (giantShoulderHeightOffset !== 0) ? 'inline' : 'none';
+  };
+  document.getElementById('btnGiantShoulderHeightReset').onclick = () => {
+    giantShoulderHeightOffset = 0.0;
+    document.getElementById('giantShoulderHeightSlider').value = 0;
+    document.getElementById('valGiantShoulderHeight').innerText = '0.00';
+    document.getElementById('btnGiantShoulderHeightReset').style.display = 'none';
+  };
+
+  // Giant Arm Rotation — small additive rotation offset for the Giant's arms
+  document.getElementById('giantArmRotationSlider').oninput = (e) => {
+    giantArmRotationOffset = parseFloat(e.target.value) / 100;
+    document.getElementById('valGiantArmRotation').innerText = giantArmRotationOffset.toFixed(2);
+    document.getElementById('btnGiantArmRotationReset').style.display = (giantArmRotationOffset !== 0) ? 'inline' : 'none';
+  };
+  document.getElementById('btnGiantArmRotationReset').onclick = () => {
+    giantArmRotationOffset = 0.0;
+    document.getElementById('giantArmRotationSlider').value = 0;
+    document.getElementById('valGiantArmRotation').innerText = '0.00';
+    document.getElementById('btnGiantArmRotationReset').style.display = 'none';
+  };
+
+  document.getElementById('runStatureLimitSlider').oninput = (e) => {
+    runStatureLimit = parseFloat(e.target.value) / 100;
+    runStatureLimitCustom = true;
+    const defaultLimit = DEFAULT_RUN_STATURE_LIMIT[currentRace] || 3.0;
+    updateSliderDisplay('runStatureLimit', runStatureLimit, true, defaultLimit);
+  };
+
+  document.getElementById('btnRunStatureLimitReset').onclick = () => {
+    const defaultLimit = DEFAULT_RUN_STATURE_LIMIT[currentRace] || 3.0;
+    runStatureLimit = defaultLimit;
+    runStatureLimitCustom = false;
+    updateSliderDisplay('runStatureLimit', runStatureLimit, false, defaultLimit);
   };
 
   document.getElementById('debugToggle').onclick = (e) => {
     isDebug = !isDebug;
     e.target.innerText = "Debug: " + (isDebug ? "ON" : "OFF");
     e.target.classList.toggle('active', isDebug);
+    document.getElementById('debugVertexGroups').style.display = isDebug ? 'block' : 'none';
     updateMaterials();
   };
 
@@ -263,6 +614,12 @@ function init() {
     e.target.innerText = "Run Mode: " + (isRunning ? "ON" : "OFF");
     e.target.classList.toggle('active', isRunning);
     runIntensityTimer = 0; 
+  };
+
+  document.getElementById('btnPause').onclick = (e) => {
+    isPlaying = !isPlaying;
+    e.target.innerText = isPlaying ? "Pause Anim" : "Resume Anim";
+    e.target.classList.toggle('active', !isPlaying);
   };
 
   document.getElementById('btnRampPreview').onclick = () => {
@@ -286,6 +643,17 @@ function init() {
     document.getElementById('btnWalkP2').classList.add('active');
     document.getElementById('btnWalkP1').classList.remove('active');
   };
+
+  const keysPressed = {};
+  window.addEventListener('keydown', e => {
+    keysPressed[e.code] = true;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      e.preventDefault();
+    }
+  });
+  window.addEventListener('keyup', e => {
+    keysPressed[e.code] = false;
+  });
 
   let walkWeight = 0; // 0 = Idle, 1 = Full Walk
 
@@ -319,25 +687,37 @@ function init() {
         walkWeight = Math.min(1, walkWeight + 0.2);
     }
 
-    animTime += animSpeed * runAnimFactor;
+    if (isPlaying) {
+        animTime += animSpeed * runAnimFactor;
+    }
     
     let currentRunIntensity = 1.0;
     let currentOffset = activeP.offset;
 
     if ((isMoving || forceWalk) && isRunning) {
-        if (runIntensityTimer < 3.0) runIntensityTimer += 1/60; 
-        if (runIntensityTimer < 2.0) {
+        let maxTime = (currentRace === 'dwarf') ? 1.0 : 3.0;
+        let delayTime = (currentRace === 'dwarf') ? 0.5 : 2.0;
+        if (runIntensityTimer < maxTime) runIntensityTimer += 1/60; 
+        
+        let startOffset = activeP.offset;
+        let targetOffset = (activeP.targetOffset !== undefined) ? activeP.targetOffset : activeP.offset;
+        if (currentRace === 'dwarf') {
+            startOffset = 0.1; 
+        }
+
+        // Clamp transition progress to stature limit (cut-off seconds)
+        const clampTimer = Math.min(runIntensityTimer, runStatureLimit);
+
+        if (clampTimer < delayTime) {
             currentRunIntensity = 0.49;
-            currentOffset = activeP.offset;
-        } else if (runIntensityTimer < 3.0) {
-            const alpha = (runIntensityTimer - 2.0);
+            currentOffset = startOffset;
+        } else if (clampTimer < maxTime) {
+            const alpha = (clampTimer - delayTime) / (maxTime - delayTime);
             currentRunIntensity = 0.49 + alpha * 0.51; 
-            if (activeP.targetOffset !== undefined) {
-                currentOffset = activeP.offset + alpha * (activeP.targetOffset - activeP.offset);
-            }
+            currentOffset = startOffset + alpha * (targetOffset - startOffset);
         } else {
             currentRunIntensity = 1.0;
-            currentOffset = (activeP.targetOffset !== undefined) ? activeP.targetOffset : activeP.offset;
+            currentOffset = targetOffset;
         }
     } else {
         if (!isMoving && !forceWalk) runIntensityTimer = 0;
@@ -355,6 +735,11 @@ function init() {
         if (currentRace === 'dwarf') {
             shoulderY = 1.03 * scaleFactor;
             elbowY = 0.85 * scaleFactor;
+        }
+        // Apply Giant Shoulder Height offset (shifts joint position, not rotation)
+        if (currentRace === 'giant') {
+            shoulderY += giantShoulderHeightOffset * scaleFactor;
+            elbowY += giantShoulderHeightOffset * scaleFactor * 0.5; // elbow follows at half rate
         }
         const jLShoulder = new THREE.Vector3(0.2 * scaleFactor, shoulderY, 0);
         const jRShoulder = new THREE.Vector3(-0.2 * scaleFactor, shoulderY, 0);
@@ -413,10 +798,46 @@ function init() {
             if (isRunning) {
                 const poseA = { lS: 0.5, lE: 1.85, rS: -0.96, rE: 1.67 }, poseB = { lS: -1.35, lE: 1.87, rS: 0.5, rE: 2.05 };
                 const t = (Math.cos(phase * Math.PI * 2) + 1) / 2;
-                lShoulderAngle = (poseA.lS * (1 - t) + poseB.lS * t) * armScale * currentRunIntensity + currentOffset;
+                let strideMult = 1.0;
+                let peakHeight = 1.0;
+                if (currentRace !== 'human') {
+                    strideMult = runArmHeightMult;
+                    peakHeight = runArmPeakHeight;
+                }
+
+                // Left shoulder swing
+                let lS_base = poseA.lS * (1 - t) + poseB.lS * t;
+                let lS_scaled = lS_base * armScale * currentRunIntensity;
+                if (lS_scaled > 0) {
+                    lS_scaled *= peakHeight;
+                } else {
+                    lS_scaled *= strideMult;
+                }
+                // For Giant: use the dedicated small rotation offset instead of the general runShoulderOffset
+                let offsetToAdd = (currentRace === 'giant') ? giantArmRotationOffset : runShoulderOffset;
+                lShoulderAngle = lS_scaled + currentOffset + offsetToAdd;
+
+                // Right shoulder swing
+                let rS_base = poseA.rS * (1 - t) + poseB.rS * t;
+                let rS_scaled = rS_base * armScale * currentRunIntensity;
+                if (rS_scaled > 0) {
+                    rS_scaled *= peakHeight;
+                } else {
+                    rS_scaled *= strideMult;
+                }
+                rShoulderAngle = rS_scaled + currentOffset + offsetToAdd;
+
                 lElbowAngle    = (poseA.lE * (1 - t) + poseB.lE * t) * armScale * currentRunIntensity;
-                rShoulderAngle = (poseA.rS * (1 - t) + poseB.rS * t) * armScale * currentRunIntensity + currentOffset;
                 rElbowAngle    = (poseA.rE * (1 - t) + poseB.rE * t) * armScale * currentRunIntensity;
+
+                if (currentRace === 'dwarf') {
+                    lElbowAngle += 0.4;
+                    rElbowAngle += 0.4;
+                }
+                if (currentRace === 'giant') {
+                    lElbowAngle += 0.25;
+                    rElbowAngle += 0.25;
+                }
             } else {
                 const shoulderSwing = 0.35 * armScale; 
                 lShoulderAngle = (Math.cos(tL * Math.PI * 2) * -shoulderSwing * strideScale) + currentOffset;
@@ -454,33 +875,30 @@ function init() {
                 let isLeg = v.y < legHeightLimit && Math.abs(v.x) < wLimit;
                 let tLim = (0.13 + Math.max(0, (v.y - armMinHeight) * 0.1)) * scaleFactor;
                 let isArm = !isLeg && Math.abs(v.x) >= tLim && v.y < armMaxHeight;
+                let isWeaponOrShield = false;
+                if (currentRace === 'dwarf' || currentRace === 'giant' || currentRace === 'elf') {
+                    isWeaponOrShield = Math.abs(v.z) > 0.22 * scaleFactor;
+                    if (isWeaponOrShield) {
+                        isLeg = false;
+                        isArm = true;
+                    }
+                }
+
                 if (currentRace === 'hobgoblin' && colors) {
                     const idx = i / 3;
                     const r = colors[idx * 3];
                     const g = colors[idx * 3 + 1];
                     const b = colors[idx * 3 + 2];
                     const isSkin = Math.abs(r - 0.439) < 0.05 && Math.abs(g - 0.222) < 0.05 && Math.abs(b - 0.029) < 0.05;
-                    isArm = !isLeg && isSkin && v.y >= 0.35 * scaleFactor && v.y < armMaxHeight;
-                }
-
-                let isWeaponOrShield = false;
-                if (currentRace === 'dwarf' || currentRace === 'giant' || currentRace === 'hobgoblin' || currentRace === 'elf') {
-                    isWeaponOrShield = Math.abs(v.z) > 0.22 * scaleFactor;
-                    if (currentRace === 'hobgoblin' && colors) {
-                        const idx = i / 3;
-                        const r = colors[idx * 3];
-                        const g = colors[idx * 3 + 1];
-                        const b = colors[idx * 3 + 2];
-                        const isWood = Math.abs(r - 0.178) < 0.05 && Math.abs(g - 0.144) < 0.05 && Math.abs(b - 0.041) < 0.05;
-                        const isMetal = (Math.abs(r - 0.477) < 0.05 && Math.abs(g - 0.477) < 0.05 && Math.abs(b - 0.477) < 0.05) ||
-                                        (Math.abs(r - 0.258) < 0.05 && Math.abs(g - 0.258) < 0.05 && Math.abs(b - 0.258) < 0.05);
-                        if (isWood || isMetal) {
-                            isWeaponOrShield = true;
-                        }
+                    const isWood = Math.abs(r - 0.178) < 0.02 && Math.abs(g - 0.144) < 0.02 && Math.abs(b - 0.041) < 0.02;
+                    const isMetal = Math.abs(r - 0.258) < 0.02 && Math.abs(g - 0.258) < 0.02 && Math.abs(b - 0.258) < 0.02;
+                    if (isWood || isMetal) {
+                        isWeaponOrShield = true;
                     }
-                    if (isWeaponOrShield) {
+                    const isArmSkin = isSkin && Math.abs(v.x) >= 0.16 * scaleFactor && v.y >= 0.35 * scaleFactor && v.y < armMaxHeight;
+                    isArm = isWeaponOrShield || isArmSkin;
+                    if (isArm) {
                         isLeg = false;
-                        isArm = true;
                     }
                 }
 
@@ -503,41 +921,28 @@ function init() {
                     }
                 }
 
-                if (currentRace === 'hobgoblin' && colors) {
-                    const idx = i / 3;
-                    const r = colors[idx * 3];
-                    const g = colors[idx * 3 + 1];
-                    const b = colors[idx * 3 + 2];
-                    const isSkin = Math.abs(r - 0.439) < 0.05 && Math.abs(g - 0.222) < 0.05 && Math.abs(b - 0.029) < 0.05;
-                    const isWood = Math.abs(r - 0.178) < 0.05 && Math.abs(g - 0.144) < 0.05 && Math.abs(b - 0.041) < 0.05;
-                    const isMetal = (Math.abs(r - 0.477) < 0.05 && Math.abs(g - 0.477) < 0.05 && Math.abs(b - 0.477) < 0.05) ||
-                                    (Math.abs(r - 0.258) < 0.05 && Math.abs(g - 0.258) < 0.05 && Math.abs(b - 0.258) < 0.05);
-                    if (v.y >= 0.35 * scaleFactor && v.y < 0.85 * scaleFactor && (isSkin || isWood || isMetal)) {
-                        isLeg = false;
-                        isArm = true;
-                    }
-                }
+                // Hobgoblin custom classification handled in the consolidated block above
 
                 if (currentRace === 'elf' && colors) {
                     const idx = i / 3;
-                    const r = colors[idx * 3];
-                    const g = colors[idx * 3 + 1];
-                    const b = colors[idx * 3 + 2];
-                    const isSleeve = Math.abs(r - 0.236) < 0.05 && Math.abs(g - 0.132) < 0.05 && Math.abs(b - 0.107) < 0.05;
-                    const isSkin = (Math.abs(r - 0.754) < 0.05 && Math.abs(g - 0.710) < 0.05 && Math.abs(b - 0.684) < 0.05) ||
-                                   (Math.abs(r - 0.699) < 0.05 && Math.abs(g - 0.646) < 0.05 && Math.abs(b - 0.613) < 0.05);
-                    const isShieldOrHilt = (Math.abs(r - 0.156) < 0.05 && Math.abs(g - 0.156) < 0.05 && Math.abs(b - 0.156) < 0.05) ||
-                                           (Math.abs(r - 0.188) < 0.05 && Math.abs(g - 0.188) < 0.05 && Math.abs(b - 0.188) < 0.05) ||
-                                           (Math.abs(r - 0.219) < 0.05 && Math.abs(g - 0.219) < 0.05 && Math.abs(b - 0.219) < 0.05);
-                    const isEnergy = (Math.abs(r - 0.484) < 0.05 && Math.abs(g - 0.766) < 0.05 && Math.abs(b - 0.713) < 0.05) ||
-                                     (Math.abs(r - 0.648) < 0.05 && Math.abs(g - 0.789) < 0.05 && Math.abs(b - 0.763) < 0.05) ||
-                                     (Math.abs(r - 0.398) < 0.05 && Math.abs(g - 0.727) < 0.05 && Math.abs(b - 0.696) < 0.05) ||
-                                     (Math.abs(r - 0.289) < 0.05) || (Math.abs(r - 0.238) < 0.05);
-                    const isLeather = (Math.abs(r - 0.480) < 0.05 && Math.abs(g - 0.310) < 0.05 && Math.abs(b - 0.160) < 0.05) ||
-                                      (Math.abs(r - 0.419) < 0.05 && Math.abs(g - 0.248) < 0.05 && Math.abs(b - 0.097) < 0.05);
-                    if (v.y >= 0.4 * scaleFactor && v.y < 0.9 * scaleFactor && Math.abs(v.x) >= 0.15 * scaleFactor && (isSleeve || isSkin || isShieldOrHilt || isEnergy || isLeather)) {
+                    const compMap = mesh.userData.vertexComponentMap;
+                    const compIdx = compMap ? compMap[idx] : -1;
+                    
+                    if (compIdx === 0) {
+                        isLeg = v.y < legHeightLimit && Math.abs(v.x) < legWidthLimit;
+                        isArm = false;
+                    } else if (compIdx === 1 || compIdx === 2) {
+                        isLeg = false;
+                        isArm = false;
+                    } else if (mesh.userData.components && mesh.userData.components[compIdx] && mesh.userData.components[compIdx].length === 23) {
+                        isLeg = true;
+                        isArm = false;
+                    } else {
                         isLeg = false;
                         isArm = true;
+                        if (compIdx === 3 || compIdx === 6 || compIdx === 14 || compIdx === 9) {
+                            isWeaponOrShield = true;
+                        }
                     }
                 }
                 
@@ -572,12 +977,209 @@ function init() {
         });
     }
 
+    // Camera rotation via Arrow Keys
+    const camRotSpeed = 0.03;
+    if (keysPressed['ArrowLeft']) camAngle -= camRotSpeed;
+    if (keysPressed['ArrowRight']) camAngle += camRotSpeed;
+    if (keysPressed['ArrowUp']) camPitch = Math.min(1.4, camPitch + camRotSpeed * 0.5);
+    if (keysPressed['ArrowDown']) camPitch = Math.max(0.1, camPitch - camRotSpeed * 0.5);
+
     const tx = playerPos.x + Math.sin(camAngle) * Math.cos(camPitch) * camDist;
     const ty = playerPos.y + Math.sin(camPitch) * camDist;
     const tz = playerPos.z + Math.cos(camAngle) * Math.cos(camPitch) * camDist;
     camera.position.set(tx, ty, tz);
     camera.lookAt(playerPos.x, playerPos.y + 1, playerPos.z);
     
+    // Render 3D Vertex Labels overlay based on selected checkbox groups
+    const showLArm = document.getElementById('chkShowLArm').checked;
+    const showRArm = document.getElementById('chkShowRArm').checked;
+    const showTorso = document.getElementById('chkShowTorso').checked;
+    const showHead = document.getElementById('chkShowHead').checked;
+    const showWeapon = document.getElementById('chkShowWeapon').checked;
+    const showOffhand = document.getElementById('chkShowOffhand').checked;
+    const showLegs = document.getElementById('chkShowLegs').checked;
+    const showFeet = document.getElementById('chkShowFeet').checked;
+    
+    const showAny = showLArm || showRArm || showTorso || showHead || showWeapon || showOffhand || showLegs || showFeet;
+
+    if (isDebug && showAny && morphMeshes.length > 0) {
+        let container = document.getElementById('debugLabelsContainer');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'debugLabelsContainer';
+            container.style.position = 'absolute';
+            container.style.top = '0';
+            container.style.left = '0';
+            container.style.width = '100%';
+            container.style.height = '100%';
+            container.style.pointerEvents = 'none';
+            container.style.overflow = 'hidden';
+            container.style.zIndex = '9999';
+            document.body.appendChild(container);
+        }
+        container.innerHTML = '';
+        
+        const mesh = morphMeshes[0];
+        if (mesh && mesh.geometry && mesh.geometry.attributes.position && mesh.userData.originalPositions) {
+            const positions = mesh.geometry.attributes.position.array;
+            const origPos = mesh.userData.originalPositions;
+            const colors = mesh.geometry.attributes.color ? mesh.geometry.attributes.color.array : null;
+            const tempV = new THREE.Vector3();
+            
+            const scaleFactor = (playerPivot.userData.modelHeight || 1.45) / 1.45;
+            
+            let localLegWidthLimit = 0.2 * scaleFactor;
+            let localLegHeightLimit = 0.8 * scaleFactor;
+            let localArmMinHeight = 0.8 * scaleFactor;
+            let localArmMaxHeight = 1.4 * scaleFactor;
+            
+            if (currentRace === 'giant') {
+                localLegWidthLimit = 0.18 * scaleFactor;
+                localLegHeightLimit = 0.75 * scaleFactor;
+                localArmMinHeight = 0.75 * scaleFactor;
+            } else if (currentRace === 'hobgoblin') {
+                localLegWidthLimit = 0.28 * scaleFactor;
+                localArmMaxHeight = 1.05 * scaleFactor;
+            } else if (currentRace === 'dwarf') {
+                localLegWidthLimit = 0.22 * scaleFactor;
+            } else if (currentRace === 'goblin') {
+                localLegWidthLimit = 0.45 * scaleFactor;
+            } else if (currentRace === 'elf') {
+                localLegHeightLimit = 0.88 * scaleFactor;
+            }
+            
+            const numVerts = origPos.length / 3;
+            for (let idx = 0; idx < numVerts; idx++) {
+                const i = idx * 3;
+                const vx = origPos[i];
+                const vy = origPos[i+1];
+                const vz = origPos[i+2];
+                
+                let isLeg = vy < localLegHeightLimit && Math.abs(vx) < localLegWidthLimit;
+                let tLim = (0.13 + Math.max(0, (vy - localArmMinHeight) * 0.1)) * scaleFactor;
+                let isArm = !isLeg && Math.abs(vx) >= tLim && vy < localArmMaxHeight;
+                let isWeaponOrShield = false;
+                
+                if (currentRace === 'dwarf' || currentRace === 'giant' || currentRace === 'elf') {
+                    isWeaponOrShield = Math.abs(vz) > 0.22 * scaleFactor;
+                    if (isWeaponOrShield) {
+                        isLeg = false;
+                        isArm = true;
+                    }
+                }
+                
+                if (currentRace === 'hobgoblin' && colors) {
+                    const r = colors[i], g = colors[i+1], b = colors[i+2];
+                    const isSkin = Math.abs(r - 0.439) < 0.05 && Math.abs(g - 0.222) < 0.05 && Math.abs(b - 0.029) < 0.05;
+                    const isWood = Math.abs(r - 0.178) < 0.02 && Math.abs(g - 0.144) < 0.02 && Math.abs(b - 0.041) < 0.02;
+                    const isMetal = Math.abs(r - 0.258) < 0.02 && Math.abs(g - 0.258) < 0.02 && Math.abs(b - 0.258) < 0.02;
+                    if (isWood || isMetal) isWeaponOrShield = true;
+                    const isArmSkin = isSkin && Math.abs(vx) >= 0.16 * scaleFactor && vy >= 0.35 * scaleFactor && vy < localArmMaxHeight;
+                    isArm = isWeaponOrShield || isArmSkin;
+                    if (isArm) isLeg = false;
+                }
+                
+                if (currentRace === 'dwarf' && colors) {
+                    const r = colors[i], g = colors[i+1], b = colors[i+2];
+                    const isSkin = (Math.abs(r - 0.717) < 0.05 && Math.abs(g - 0.504) < 0.05 && Math.abs(b - 0.377) < 0.05) ||
+                                   (Math.abs(r - 0.472) < 0.05 && Math.abs(g - 0.218) < 0.05 && Math.abs(b - 0.118) < 0.05);
+                    const isMetal = (Math.abs(r - 0.477) < 0.05 && Math.abs(g - 0.477) < 0.05 && Math.abs(b - 0.477) < 0.05) ||
+                                    (Math.abs(r - 0.516) < 0.05 && Math.abs(g - 0.516) < 0.05 && Math.abs(b - 0.516) < 0.05) ||
+                                    (Math.abs(r - 0.194) < 0.05 && Math.abs(g - 0.194) < 0.05 && Math.abs(b - 0.194) < 0.05) ||
+                                    (Math.abs(r - 0.231) < 0.05 && Math.abs(g - 0.231) < 0.05 && Math.abs(b - 0.231) < 0.05);
+                    const isHandle = (Math.abs(r - 0.117) < 0.05 && Math.abs(g - 0.059) < 0.05 && Math.abs(b - 0.008) < 0.05) ||
+                                     (Math.abs(r - 0.012) < 0.05 && Math.abs(g - 0.004) < 0.05 && Math.abs(b - 0.0005) < 0.05);
+                    if (vy >= 0.4 * scaleFactor && vy < 0.9 && Math.abs(vx) >= 0.11 && (isSkin || isMetal || isHandle)) {
+                        isLeg = false;
+                        isArm = true;
+                    }
+                }
+                
+                if (currentRace === 'elf') {
+                    const compMap = mesh.userData.vertexComponentMap;
+                    const compIdx = compMap ? compMap[idx] : -1;
+                    
+                    if (compIdx === 0) {
+                        isLeg = vy < localLegHeightLimit && Math.abs(vx) < localLegWidthLimit;
+                        isArm = false;
+                    } else if (compIdx === 1 || compIdx === 2) {
+                        isLeg = false;
+                        isArm = false;
+                    } else if (mesh.userData.components && mesh.userData.components[compIdx] && mesh.userData.components[compIdx].length === 23) {
+                        isLeg = true;
+                        isArm = false;
+                    } else {
+                        isLeg = false;
+                        isArm = true;
+                        if (compIdx === 3 || compIdx === 6 || compIdx === 14 || compIdx === 9) {
+                            isWeaponOrShield = true;
+                        }
+                    }
+                }
+                
+                let showLabel = false;
+                let labelColor = '#ffffff';
+                
+                if (isWeaponOrShield) {
+                    if (vx > 0) {
+                        // Shield/offhand is at vx > 0. User expects the button "Offhand" to show it.
+                        if (showOffhand) { showLabel = true; labelColor = '#00ffff'; }
+                    } else {
+                        // Weapon is at vx < 0. User expects "Weapon" to show it.
+                        if (showWeapon) { showLabel = true; labelColor = '#ff00ff'; }
+                    }
+                } else if (isArm) {
+                    if (vx > 0) {
+                        // Arm at vx > 0 is character's Left, but screen's Right. Swap so it corresponds to "Right Arm" checkbox.
+                        if (showRArm) { showLabel = true; labelColor = '#ff4d4d'; }
+                    } else {
+                        // Arm at vx < 0 is character's Right, but screen's Left. Swap so it corresponds to "Left Arm" checkbox.
+                        if (showLArm) { showLabel = true; labelColor = '#4db8ff'; }
+                    }
+                } else if (isLeg) {
+                    if (vy < 0.2 * scaleFactor) {
+                        if (showFeet) { showLabel = true; labelColor = '#ffd700'; }
+                    } else {
+                        if (showLegs) { showLabel = true; labelColor = '#adff2f'; }
+                    }
+                } else {
+                    if (vy >= 0.9 * scaleFactor) {
+                        if (showHead) { showLabel = true; labelColor = '#ff8c00'; }
+                    } else {
+                        if (showTorso) { showLabel = true; labelColor = '#ffffff'; }
+                    }
+                }
+                
+                if (showLabel) {
+                    tempV.set(positions[i], positions[i+1], positions[i+2]);
+                    tempV.applyMatrix4(mesh.matrixWorld);
+                    tempV.project(camera);
+                    
+                    if (tempV.z <= 1) {
+                        const x = (tempV.x * 0.5 + 0.5) * window.innerWidth;
+                        const y = (tempV.y * -0.5 + 0.5) * window.innerHeight;
+                        
+                        const label = document.createElement('div');
+                        label.style.position = 'absolute';
+                        label.style.left = `${x}px`;
+                        label.style.top = `${y}px`;
+                        label.style.color = labelColor;
+                        label.style.fontFamily = 'Arial, sans-serif';
+                        label.style.fontSize = '12px';
+                        label.style.fontWeight = 'bold';
+                        label.style.textShadow = '1px 1px 2px black, -1px -1px 2px black, 1px -1px 2px black, -1px 1px 2px black';
+                        label.style.transform = 'translate(-50%, -50%)';
+                        label.innerText = idx;
+                        container.appendChild(label);
+                    }
+                }
+            }
+        }
+    } else {
+        const container = document.getElementById('debugLabelsContainer');
+        if (container) container.remove();
+    }
+
     hud.innerText = `${status}\nMoving: ${isMoving}\nTile: (${Math.round(playerPos.x)}, ${Math.round(playerPos.z)})`;
     renderer.render(scene, camera);
   }
