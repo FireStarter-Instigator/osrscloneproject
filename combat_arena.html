@@ -172,12 +172,22 @@ const DEFAULT_RUN_SHOULDER_OFFSET = {
   hobgoblin: 0.0
 };
 
+const DEFAULT_RUN_LEG_STRIDE = {
+  human: 1.0,
+  dwarf: 1.23,
+  elf: 1.49,
+  goblin: 1.0,
+  giant: 1.3,
+  hobgoblin: 1.0
+};
+
 let runArmHeightMult = 1.0;
 let runArmPeakHeight = 1.0;
 let runShoulderOffset = 0.0;
 let runStatureLimit = 3.0;
 let giantShoulderHeightOffset = 0.0;
 let giantArmRotationOffset = 0.0;
+let runLegStride = 1.0;
 
 // Animation selectors
 let currentWalkStyle = 'math';
@@ -354,6 +364,14 @@ function init() {
   cowPivot.position.set(0, 0, 3);
   scene.add(cowPivot);
 
+  // Cow Aggro Zone Visual Circle (8.0 units radius around cowSpawnPos)
+  const aggroCircleGeo = new THREE.RingGeometry(7.95, 8.05, 64);
+  aggroCircleGeo.rotateX(-Math.PI / 2);
+  const aggroCircleMat = new THREE.MeshBasicMaterial({ color: 0xff3333, side: THREE.DoubleSide, transparent: true, opacity: 0.45 });
+  const aggroCircle = new THREE.Mesh(aggroCircleGeo, aggroCircleMat);
+  aggroCircle.position.set(0, 0.01, 3); // cowSpawnPos is (0, 0, 3)
+  scene.add(aggroCircle);
+
   const playerPos = new THREE.Vector3();
   const targetPos = new THREE.Vector3();
   let isMoving = false, isRunning = false, walkWeight = 0, userWantsToMove = false;
@@ -411,8 +429,13 @@ function init() {
     }
     
     // Configure defaults for active walk style selector
-    document.getElementById('walkStyleSelect').value = 'math';
-    currentWalkStyle = 'math';
+    if (race === 'hobgoblin') {
+      document.getElementById('walkStyleSelect').value = 'keyframe';
+      currentWalkStyle = 'keyframe';
+    } else {
+      document.getElementById('walkStyleSelect').value = 'math';
+      currentWalkStyle = 'math';
+    }
 
     // Reset goblin arm rotation
     if (race === 'goblin') {
@@ -428,6 +451,7 @@ function init() {
     runArmPeakHeight = DEFAULT_RUN_ARM_PEAK_HEIGHT[race] !== undefined ? DEFAULT_RUN_ARM_PEAK_HEIGHT[race] : 1.0;
     runShoulderOffset = DEFAULT_RUN_SHOULDER_OFFSET[race] !== undefined ? DEFAULT_RUN_SHOULDER_OFFSET[race] : 0.0;
     runStatureLimit = DEFAULT_RUN_STATURE_LIMIT[race] !== undefined ? DEFAULT_RUN_STATURE_LIMIT[race] : 3.0;
+    runLegStride = DEFAULT_RUN_LEG_STRIDE[race] !== undefined ? DEFAULT_RUN_LEG_STRIDE[race] : 1.0;
 
     if (race === 'giant') {
       giantShoulderHeightOffset = -0.15;
@@ -1054,7 +1078,7 @@ function init() {
       
       // Original leg angles math
       function getLegAngles(t) {
-        const baseStride = isRunning ? 0.6 : 0.35;
+        const baseStride = isRunning ? (0.6 * runLegStride) : 0.35;
         const stride = baseStride * currentRunIntensity;
         const lift = (isRunning ? -1.4 : -0.9) * currentRunIntensity;
         const hip = Math.cos(t * Math.PI * 2) * stride;

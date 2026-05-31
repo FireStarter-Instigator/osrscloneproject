@@ -200,6 +200,16 @@ function init() {
   let runStatureLimit = 3.0;
   let giantShoulderHeightOffset = 0.0;
   let giantArmRotationOffset = 0.0;
+  let runLegStride = 1.0;
+
+  const DEFAULT_RUN_LEG_STRIDE = {
+    human: 1.0,
+    dwarf: 1.23,
+    elf: 1.49,
+    goblin: 1.0,
+    giant: 1.3,
+    hobgoblin: 1.0
+  };
 
   const RACE_MODELS = {
     human: 'assets/races/humans/anim_819.gltf',
@@ -380,6 +390,7 @@ function init() {
     runArmPeakHeight = DEFAULT_RUN_ARM_PEAK_HEIGHT[race] !== undefined ? DEFAULT_RUN_ARM_PEAK_HEIGHT[race] : 1.0;
     runShoulderOffset = DEFAULT_RUN_SHOULDER_OFFSET[race] !== undefined ? DEFAULT_RUN_SHOULDER_OFFSET[race] : 0.0;
     runStatureLimit = DEFAULT_RUN_STATURE_LIMIT[race] !== undefined ? DEFAULT_RUN_STATURE_LIMIT[race] : 3.0;
+    runLegStride = DEFAULT_RUN_LEG_STRIDE[race] !== undefined ? DEFAULT_RUN_LEG_STRIDE[race] : 1.0;
 
     if (race === 'giant') {
       giantShoulderHeightOffset = -0.15;
@@ -522,7 +533,7 @@ function init() {
         const tL = phase, tR = (phase + 0.5) % 1.0;
 
         function getLegAngles(t) {
-            const baseStride = isRunning ? 0.6 : 0.35;
+            const baseStride = isRunning ? (0.6 * runLegStride) : 0.35;
             const stride = baseStride * currentRunIntensity;
             const lift = (isRunning ? -1.4 : -0.9) * currentRunIntensity;
             const hip = Math.cos(t * Math.PI * 2) * stride;
