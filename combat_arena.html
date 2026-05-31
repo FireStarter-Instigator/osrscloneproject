@@ -138,6 +138,47 @@ let morphMeshes = [], cowMeshes = [];
 let yOffset = -0.57; // default for human (slider units / 100)
 let goblinArmZRot = 0.66; // customizable Z-axis rotation for goblin arms
 
+const DEFAULT_RUN_STATURE_LIMIT = {
+  human: 3.0,
+  dwarf: 0.78,
+  elf: 2.37,
+  goblin: 2.34,
+  giant: 2.06,
+  hobgoblin: 2.28
+};
+
+const DEFAULT_RUN_ARM_MULT = {
+  human: 1.0,
+  dwarf: 0.27,
+  elf: 1.10,
+  goblin: 1.26,
+  giant: 1.21,
+  hobgoblin: 1.0
+};
+const DEFAULT_RUN_ARM_PEAK_HEIGHT = {
+  human: 1.0,
+  dwarf: 1.0,
+  elf: 1.06,
+  goblin: 1.0,
+  giant: 1.01,
+  hobgoblin: 0.25
+};
+const DEFAULT_RUN_SHOULDER_OFFSET = {
+  human: 0.0,
+  dwarf: -0.01,
+  elf: 0.30,
+  goblin: -0.18,
+  giant: 0.08,
+  hobgoblin: 0.0
+};
+
+let runArmHeightMult = 1.0;
+let runArmPeakHeight = 1.0;
+let runShoulderOffset = 0.0;
+let runStatureLimit = 3.0;
+let giantShoulderHeightOffset = 0.0;
+let giantArmRotationOffset = 0.0;
+
 // Animation selectors
 let currentWalkStyle = 'math';
 
@@ -372,6 +413,29 @@ function init() {
     // Configure defaults for active walk style selector
     document.getElementById('walkStyleSelect').value = 'math';
     currentWalkStyle = 'math';
+
+    // Reset goblin arm rotation
+    if (race === 'goblin') {
+      goblinArmZRot = 0.66;
+      const gobSlider = document.getElementById('goblinArmSlider');
+      if (gobSlider) gobSlider.value = 66;
+      const gobVal = document.getElementById('goblinArmVal');
+      if (gobVal) gobVal.innerText = '0.66';
+    }
+
+    // Set race-specific animation defaults
+    runArmHeightMult = DEFAULT_RUN_ARM_MULT[race] !== undefined ? DEFAULT_RUN_ARM_MULT[race] : 1.0;
+    runArmPeakHeight = DEFAULT_RUN_ARM_PEAK_HEIGHT[race] !== undefined ? DEFAULT_RUN_ARM_PEAK_HEIGHT[race] : 1.0;
+    runShoulderOffset = DEFAULT_RUN_SHOULDER_OFFSET[race] !== undefined ? DEFAULT_RUN_SHOULDER_OFFSET[race] : 0.0;
+    runStatureLimit = DEFAULT_RUN_STATURE_LIMIT[race] !== undefined ? DEFAULT_RUN_STATURE_LIMIT[race] : 3.0;
+
+    if (race === 'giant') {
+      giantShoulderHeightOffset = -0.15;
+      giantArmRotationOffset = -0.07;
+    } else {
+      giantShoulderHeightOffset = 0.0;
+      giantArmRotationOffset = 0.0;
+    }
 
     loadModel(RACE_MODELS[race], playerPivot, (group, model) => {
       playerModel = group;
@@ -918,14 +982,31 @@ function init() {
     animTime += ap.speed * runF * (dt / 16.666);
 
     let currentRunIntensity = 1.0;
+    let currentOffset = ap.offset;
     if ((isMoving || isFeared) && isRunning) {
-      if (runIntensityTimer < 3.0) runIntensityTimer += dt / 1000;
-      if (runIntensityTimer < 2.0) {
+      let maxTime = (currentRace === 'dwarf') ? 1.0 : 3.0;
+      let delayTime = (currentRace === 'dwarf') ? 0.5 : 2.0;
+      if (runIntensityTimer < maxTime) runIntensityTimer += dt / 1000;
+
+      let startOffset = ap.offset;
+      let targetOffset = (ap.targetOffset !== undefined) ? ap.targetOffset : ap.offset;
+      if (currentRace === 'dwarf') {
+        startOffset = 0.1;
+      }
+
+      // Clamp transition progress to stature limit (cut-off seconds)
+      const clampTimer = Math.min(runIntensityTimer, runStatureLimit);
+
+      if (clampTimer < delayTime) {
         currentRunIntensity = 0.49;
-      } else if (runIntensityTimer < 3.0) {
-        currentRunIntensity = 0.49 + (runIntensityTimer - 2.0) * 0.51;
+        currentOffset = startOffset;
+      } else if (clampTimer < maxTime) {
+        const alpha = (clampTimer - delayTime) / (maxTime - delayTime);
+        currentRunIntensity = 0.49 + alpha * 0.51;
+        currentOffset = startOffset + alpha * (targetOffset - startOffset);
       } else {
         currentRunIntensity = 1.0;
+        currentOffset = targetOffset;
       }
     } else {
       if (!isMoving && !isFeared) runIntensityTimer = 0;
@@ -984,19 +1065,58 @@ function init() {
 
       // Original arm swing math
       let lShoulderAngle, rShoulderAngle, lElbowAngle, rElbowAngle;
+      const armScale = ap.arm;
+      const strideScale = ap.stride;
       if (isRunning) {
         const poseA = { lS: 0.5, lE: 1.85, rS: -0.96, rE: 1.67 };
         const poseB = { lS: -1.35, lE: 1.87, rS: 0.5, rE: 2.05 };
         const t = (Math.cos(phase * Math.PI * 2) + 1) / 2;
-        lShoulderAngle = (poseA.lS * (1 - t) + poseB.lS * t) * currentRunIntensity;
-        lElbowAngle    = (poseA.lE * (1 - t) + poseB.lE * t) * currentRunIntensity;
-        rShoulderAngle = (poseA.rS * (1 - t) + poseB.rS * t) * currentRunIntensity;
-        rElbowAngle    = (poseA.rE * (1 - t) + poseB.rE * t) * currentRunIntensity;
+        let strideMult = 1.0;
+        let peakHeight = 1.0;
+        if (currentRace !== 'human') {
+          strideMult = runArmHeightMult;
+          peakHeight = runArmPeakHeight;
+        }
+
+        // Left shoulder swing
+        let lS_base = poseA.lS * (1 - t) + poseB.lS * t;
+        let lS_scaled = lS_base * armScale * currentRunIntensity;
+        if (lS_scaled > 0) {
+          lS_scaled *= peakHeight;
+        } else {
+          lS_scaled *= strideMult;
+        }
+        let offsetToAdd = (currentRace === 'giant') ? giantArmRotationOffset : runShoulderOffset;
+        lShoulderAngle = lS_scaled + currentOffset + offsetToAdd;
+
+        // Right shoulder swing
+        let rS_base = poseA.rS * (1 - t) + poseB.rS * t;
+        let rS_scaled = rS_base * armScale * currentRunIntensity;
+        if (rS_scaled > 0) {
+          rS_scaled *= peakHeight;
+        } else {
+          rS_scaled *= strideMult;
+        }
+        rShoulderAngle = rS_scaled + currentOffset + offsetToAdd;
+
+        lElbowAngle    = (poseA.lE * (1 - t) + poseB.lE * t) * armScale * currentRunIntensity;
+        rElbowAngle    = (poseA.rE * (1 - t) + poseB.rE * t) * armScale * currentRunIntensity;
+
+        if (currentRace === 'dwarf') {
+          lElbowAngle += 0.4;
+          rElbowAngle += 0.4;
+        }
+        if (currentRace === 'giant') {
+          lElbowAngle += 0.25;
+          rElbowAngle += 0.25;
+        }
       } else {
-        lShoulderAngle = Math.cos(tL * Math.PI * 2) * -0.35;
-        rShoulderAngle = Math.cos(tR * Math.PI * 2) * -0.35;
-        lElbowAngle = 0.2 + Math.sin(tL * Math.PI * 2) * 0.2;
-        rElbowAngle = 0.2 + Math.sin(tR * Math.PI * 2) * 0.2;
+        const shoulderSwing = 0.35 * armScale;
+        lShoulderAngle = (Math.cos(tL * Math.PI * 2) * -shoulderSwing * strideScale) + currentOffset;
+        rShoulderAngle = (Math.cos(tR * Math.PI * 2) * -shoulderSwing * strideScale) + currentOffset;
+        const elbowBase = 0.2, elbowSwing = 0.2;
+        lElbowAngle = (elbowBase + Math.sin(tL * Math.PI * 2) * elbowSwing) * armScale * strideScale;
+        rElbowAngle = (elbowBase + Math.sin(tR * Math.PI * 2) * elbowSwing) * armScale * strideScale;
       }
 
       // Original bobbing math
@@ -1029,6 +1149,10 @@ function init() {
     if (currentRace === 'dwarf') {
       shoulderY = 1.03 * scaleFactor;
       elbowY = 0.85 * scaleFactor;
+    }
+    if (currentRace === 'giant') {
+      shoulderY += giantShoulderHeightOffset * scaleFactor;
+      elbowY += giantShoulderHeightOffset * scaleFactor * 0.5; // elbow follows at half rate
     }
     const jLShoulder = new THREE.Vector3(0.2 * scaleFactor, shoulderY, 0);
     const jRShoulder = new THREE.Vector3(-0.2 * scaleFactor, shoulderY, 0);
@@ -1092,33 +1216,30 @@ function init() {
           let isLeg = v.y < legHeightLimit && Math.abs(v.x) < wLimit;
           let tLim = (0.13 + Math.max(0, (v.y - armMinHeight) * 0.1)) * scaleFactor;
           let isArm = !isLeg && Math.abs(v.x) >= tLim && v.y < armMaxHeight;
+          let isWeaponOrShield = false;
+          if (currentRace === 'dwarf' || currentRace === 'giant' || currentRace === 'elf') {
+              isWeaponOrShield = Math.abs(v.z) > 0.22 * scaleFactor;
+              if (isWeaponOrShield) {
+                  isLeg = false;
+                  isArm = true;
+              }
+          }
+
           if (currentRace === 'hobgoblin' && colors) {
               const idx = i / 3;
               const r = colors[idx * 3];
               const g = colors[idx * 3 + 1];
               const b = colors[idx * 3 + 2];
               const isSkin = Math.abs(r - 0.439) < 0.05 && Math.abs(g - 0.222) < 0.05 && Math.abs(b - 0.029) < 0.05;
-              isArm = !isLeg && isSkin && v.y >= 0.35 * scaleFactor && v.y < armMaxHeight;
-          }
-
-          let isWeaponOrShield = false;
-          if (currentRace === 'dwarf' || currentRace === 'giant' || currentRace === 'hobgoblin' || currentRace === 'elf') {
-              isWeaponOrShield = Math.abs(v.z) > 0.22 * scaleFactor;
-              if (currentRace === 'hobgoblin' && colors) {
-                  const idx = i / 3;
-                  const r = colors[idx * 3];
-                  const g = colors[idx * 3 + 1];
-                  const b = colors[idx * 3 + 2];
-                  const isWood = Math.abs(r - 0.178) < 0.05 && Math.abs(g - 0.144) < 0.05 && Math.abs(b - 0.041) < 0.05;
-                  const isMetal = (Math.abs(r - 0.477) < 0.05 && Math.abs(g - 0.477) < 0.05 && Math.abs(b - 0.477) < 0.05) ||
-                                  (Math.abs(r - 0.258) < 0.05 && Math.abs(g - 0.258) < 0.05 && Math.abs(b - 0.258) < 0.05);
-                  if (isWood || isMetal) {
-                      isWeaponOrShield = true;
-                  }
+              const isWood = Math.abs(r - 0.178) < 0.02 && Math.abs(g - 0.144) < 0.02 && Math.abs(b - 0.041) < 0.02;
+              const isMetal = Math.abs(r - 0.258) < 0.02 && Math.abs(g - 0.258) < 0.02 && Math.abs(b - 0.258) < 0.02;
+              if (isWood || isMetal) {
+                  isWeaponOrShield = true;
               }
-              if (isWeaponOrShield) {
+              const isArmSkin = isSkin && Math.abs(v.x) >= 0.16 * scaleFactor && v.y >= 0.35 * scaleFactor && v.y < armMaxHeight;
+              isArm = isWeaponOrShield || isArmSkin;
+              if (isArm) {
                   isLeg = false;
-                  isArm = true;
               }
           }
 
@@ -1141,20 +1262,7 @@ function init() {
               }
           }
 
-          if (currentRace === 'hobgoblin' && colors) {
-              const idx = i / 3;
-              const r = colors[idx * 3];
-              const g = colors[idx * 3 + 1];
-              const b = colors[idx * 3 + 2];
-              const isSkin = Math.abs(r - 0.439) < 0.05 && Math.abs(g - 0.222) < 0.05 && Math.abs(b - 0.029) < 0.05;
-              const isWood = Math.abs(r - 0.178) < 0.05 && Math.abs(g - 0.144) < 0.05 && Math.abs(b - 0.041) < 0.05;
-              const isMetal = (Math.abs(r - 0.477) < 0.05 && Math.abs(g - 0.477) < 0.05 && Math.abs(b - 0.477) < 0.05) ||
-                              (Math.abs(r - 0.258) < 0.05 && Math.abs(g - 0.258) < 0.05 && Math.abs(b - 0.258) < 0.05);
-              if (v.y >= 0.35 * scaleFactor && v.y < 0.85 * scaleFactor && (isSkin || isWood || isMetal)) {
-                  isLeg = false;
-                  isArm = true;
-              }
-          }
+          // Hobgoblin custom classification handled in the consolidated block above
 
           if (currentRace === 'elf' && colors) {
               const idx = i / 3;
