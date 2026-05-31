@@ -31,6 +31,68 @@ canvas { display:block; touch-action:none; }
 .splat-green { background:radial-gradient(circle,#44cc44,#008800); }
 .splat-yellow { background:radial-gradient(circle,#ccaa00,#886600); }
 #tickCounter { position:absolute; bottom:35px; right:10px; color:#888; font-size:10px; font-family:monospace; z-index:10; }
+#hoverTooltip {
+  position: absolute;
+  background: rgba(15, 12, 8, 0.9);
+  border: 1px solid #5d4a36;
+  padding: 3px 6px;
+  font-family: monospace;
+  font-size: 12px;
+  font-weight: bold;
+  pointer-events: none;
+  z-index: 10000;
+  color: #ffae00;
+  text-shadow: 1px 1px 1px #000;
+  display: none;
+  box-shadow: 2px 2px 5px rgba(0,0,0,0.5);
+}
+#topActionText {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'RuneScape', monospace;
+  font-size: 18px;
+  font-weight: bold;
+  pointer-events: none;
+  z-index: 10000;
+  color: #ffae00;
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+}
+#contextMenu {
+  position: absolute;
+  display: none;
+  background: #3d2f1f;
+  border: 2px solid #5d4a36;
+  padding: 0;
+  z-index: 10001;
+  min-width: 145px;
+  box-shadow: 3px 3px 10px rgba(0,0,0,0.8);
+  font-family: monospace;
+  font-size: 12px;
+}
+.context-option {
+  padding: 4px 8px;
+  cursor: pointer;
+  color: #fff;
+  text-shadow: 1px 1px 1px #000;
+}
+.context-option:hover {
+  background: #5d4a36;
+}
+.hitmarker-2d {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+  z-index: 10002;
+  transform: translate(-50%, -50%);
+  animation: hitmarkerAnim 0.35s forwards ease-out;
+}
+@keyframes hitmarkerAnim {
+  0% { transform: translate(-50%, -50%) scale(0.6); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1.4); opacity: 0; }
+}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -53,41 +115,92 @@ canvas { display:block; touch-action:none; }
 <div id="cowChat" style="position:absolute; color:#ff0; font-family:monospace; font-weight:bold; font-size:12px; text-shadow:1px 1px 1px #000; pointer-events:none; z-index:160; display:none; text-align:center; width:150px;"></div>
 <div id="playerChat" style="position:absolute; color:#ff0; font-family:monospace; font-weight:bold; font-size:12px; text-shadow:1px 1px 1px #000; pointer-events:none; z-index:160; display:none; text-align:center; width:150px;"></div>
 
+<!-- Hover Tooltip, Top Action Text and Custom Context Menu -->
+<div id="hoverTooltip"></div>
+<div id="topActionText"></div>
+<div id="contextMenu"></div>
+
 <div id="controls">
-  <div class="section-title">Race Select</div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
-    <button class="btn active" data-race="human">Human</button>
-    <button class="btn" data-race="dwarf">Dwarf</button>
-    <button class="btn" data-race="elf">Elf</button>
-    <button class="btn" data-race="goblin">Goblin</button>
-    <button class="btn" data-race="giant">Giant</button>
-    <button class="btn" data-race="hobgoblin">Hobgoblin</button>
-  </div>
-  <div class="section-title">Walk Style</div>
-  <select id="walkStyleSelect" class="btn" style="text-align-last:center; background:#222; color:#ff0; border:1px solid #666; width:100%; padding:4px;">
-    <option value="math">Math Walk 1</option>
-    <option value="keyframe">Keyframe Walk 1</option>
-  </select>
-  <div class="section-title">Movement</div>
-  <button id="btnRun" class="btn">Run: OFF</button>
-  <div class="section-title">Y Offset</div>
-  <input type="range" id="yOffsetSlider" min="-4.00" max="4.00" step="0.01" value="0.00" style="width:100%;">
-  <span style="font-size:10px;color:#aaa;">Y: <b id="yOffsetVal">0.00</b></span>
-
-  <div id="goblinArmSection" style="display:none; margin-top: 8px;">
-    <div class="section-title">Goblin Arm Z-Rot</div>
-    <input type="range" id="goblinArmSlider" min="0" max="200" value="66" style="width:100%;">
-    <span style="font-size:10px;color:#aaa;">Angle: <b id="goblinArmVal">0.66</b> rad</span>
+  <!-- Tabs Header -->
+  <div style="display: flex; gap: 4px; margin-bottom: 8px;">
+    <button id="btnTabVisuals" class="btn active" style="margin: 0; padding: 4px; font-size: 10px; flex: 1;">Visuals</button>
+    <button id="btnTabRuneLite" class="btn" style="margin: 0; padding: 4px; font-size: 10px; flex: 1;">RuneLite</button>
   </div>
 
-  <div class="section-title">Combat</div>
-  <button id="btnFight" class="btn" style="background:#600;border-color:#a00;color:#faa;">Attack Cow</button>
-  <button id="btnStopFight" class="btn" style="display:none;background:#660;border-color:#aa0;color:#ffa;">Stop Fighting</button>
-  <div class="section-title">Animations</div>
-  <button id="btnPunch" class="btn">Punch</button>
-  <button id="btnBlock" class="btn">Block</button>
-  <div class="section-title">Debug</div>
-  <button id="debugToggle" class="btn">Wireframe: OFF</button>
+  <!-- Visuals Tab Content -->
+  <div id="panelVisuals">
+    <div class="section-title">Race Select</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+      <button class="btn active" data-race="human">Human</button>
+      <button class="btn" data-race="dwarf">Dwarf</button>
+      <button class="btn" data-race="elf">Elf</button>
+      <button class="btn" data-race="goblin">Goblin</button>
+      <button class="btn" data-race="giant">Giant</button>
+      <button class="btn" data-race="hobgoblin">Hobgoblin</button>
+    </div>
+    <div class="section-title">Walk Style</div>
+    <select id="walkStyleSelect" class="btn" style="text-align-last:center; background:#222; color:#ff0; border:1px solid #666; width:100%; padding:4px;">
+      <option value="math">Math Walk 1</option>
+      <option value="keyframe">Keyframe Walk 1</option>
+    </select>
+    <div class="section-title">Movement</div>
+    <button id="btnRun" class="btn">Run: OFF</button>
+    <div class="section-title">Y Offset</div>
+    <input type="range" id="yOffsetSlider" min="-4.00" max="4.00" step="0.01" value="0.00" style="width:100%;">
+    <span style="font-size:10px;color:#aaa;">Y: <b id="yOffsetVal">0.00</b></span>
+
+    <div id="goblinArmSection" style="display:none; margin-top: 8px;">
+      <div class="section-title">Goblin Arm Z-Rot</div>
+      <input type="range" id="goblinArmSlider" min="0" max="200" value="66" style="width:100%;">
+      <span style="font-size:10px;color:#aaa;">Angle: <b id="goblinArmVal">0.66</b> rad</span>
+    </div>
+
+    <div class="section-title">Combat</div>
+    <button id="btnFight" class="btn" style="display:none;background:#600;border-color:#a00;color:#faa;">Attack Cow</button>
+    <button id="btnStopFight" class="btn" style="display:none;background:#660;border-color:#aa0;color:#ffa;">Stop Fighting</button>
+    <button id="btnAutoRetaliate" class="btn active">Auto-Retaliate: ON</button>
+    <div class="section-title">Animations</div>
+    <button id="btnPunch" class="btn">Punch</button>
+    <button id="btnBlock" class="btn">Block</button>
+    <div class="section-title">Debug</div>
+    <button id="debugToggle" class="btn">Wireframe: OFF</button>
+  </div>
+
+  <!-- RuneLite Swapper Tab Content -->
+  <div id="panelRuneLite" style="display: none;">
+    <div class="section-title">Menu Entry Swapper</div>
+    <div style="margin-bottom: 8px;">
+      <label style="font-size: 10px; color: #ff0; display: block; margin-bottom: 2px;">Cow Left-Click:</label>
+      <select id="swapCowSelect" class="btn" style="text-align-last: center; background: #222; color: #ff0; border: 1px solid #666; width: 100%; padding: 4px;">
+        <option value="attack">Attack</option>
+        <option value="examine">Examine</option>
+        <option value="walk">Walk here</option>
+      </select>
+    </div>
+    <div style="margin-bottom: 8px;">
+      <label style="font-size: 10px; color: #ff0; display: block; margin-bottom: 2px;">Tree Left-Click:</label>
+      <select id="swapTreeSelect" class="btn" style="text-align-last: center; background: #222; color: #ff0; border: 1px solid #666; width: 100%; padding: 4px;">
+        <option value="chop">Chop down</option>
+        <option value="examine">Examine</option>
+        <option value="walk">Walk here</option>
+      </select>
+    </div>
+    <div style="margin-bottom: 8px;">
+      <label style="font-size: 10px; color: #ff0; display: block; margin-bottom: 2px;">Ground Left-Click:</label>
+      <select id="swapGroundSelect" class="btn" style="text-align-last: center; background: #222; color: #ff0; border: 1px solid #666; width: 100%; padding: 4px;">
+        <option value="walk">Walk here</option>
+        <option value="run">Run here</option>
+        <option value="examine">Examine</option>
+      </select>
+    </div>
+    <div style="margin-bottom: 8px;">
+      <label style="font-size: 10px; color: #ff0; display: block; margin-bottom: 2px;">Fence Left-Click:</label>
+      <select id="swapFenceSelect" class="btn" style="text-align-last: center; background: #222; color: #ff0; border: 1px solid #666; width: 100%; padding: 4px;">
+        <option value="jump">Jump-over</option>
+        <option value="examine">Examine</option>
+      </select>
+    </div>
+  </div>
 </div>
 
 <div id="combatPanel" style="display:none;">
@@ -127,6 +240,31 @@ let currentRace = 'human';
 let cowHP = COW_MAX_HP;
 let playerHP = PLAYER_MAX_HP;
 let inCombat = false;
+let inWallCombat = false;
+let autoRetaliate = true;
+let isTargetingCow = false;
+let isTargetingTree = false;
+let targetedTreeIndex = -1;
+let isChopping = false;
+let chopActionTimer = 0;
+let treeObjects = [];
+let treeMeshes = [];
+let fenceMeshes = [];
+let isTargetingFence = false;
+let targetedFenceX = 0;
+let isJumpingFence = false;
+let jumpFenceTimer = 0;
+let jumpStartPos = new THREE.Vector3();
+let jumpEndPos = new THREE.Vector3();
+let playerCombatRing = null;
+let pRingMat = null;
+let cowCombatRing = null;
+let activeClickMarkers = [];
+let activeHitboxes = [];
+let lastRightClickX = 0, lastRightClickY = 0;
+let cRingMat = null;
+let hoveredObject = null;
+let pathLine = null;
 let tickCount = 0;
 let lastAttackTick = -999;
 let lastCowAttackTick = -999;
@@ -325,36 +463,122 @@ function init() {
   const groundMat = new THREE.MeshLambertMaterial({ color:0x4a7a26 });
   const ground = new THREE.Mesh(groundGeo, groundMat);
   scene.add(ground);
+  ground.userData = { type: 'ground' };
+
+  // Create path line renderer
+  const pathLineGeo = new THREE.BufferGeometry();
+  const pathLineMat = new THREE.LineBasicMaterial({ color: 0x00ff00, linewidth: 2, depthTest: false, transparent: true, opacity: 0.8 });
+  pathLine = new THREE.Line(pathLineGeo, pathLineMat);
+  pathLine.renderOrder = 999;
+  scene.add(pathLine);
 
   // Some trees/rocks for environment
   for (let i=0; i<15; i++) {
     const tx = (Math.random()-0.5)*60, tz = (Math.random()-0.5)*60;
     if (Math.abs(tx)<8 && Math.abs(tz)<8) continue;
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.2,1.5,6), new THREE.MeshLambertMaterial({color:0x5a3a1a}));
-    trunk.position.set(tx, 0.75, tz);
-    const leaves = new THREE.Mesh(new THREE.SphereGeometry(0.8,6,5), new THREE.MeshLambertMaterial({color:0x2a6a1a}));
-    leaves.position.set(tx, 2, tz);
-    scene.add(trunk, leaves);
     
+    const treeGroup = new THREE.Group();
+    treeGroup.position.set(tx, 0, tz);
+    
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.2,1.5,6), new THREE.MeshLambertMaterial({color:0x5a3a1a}));
+    trunk.position.set(0, 0.75, 0);
+    
+    const leaves = new THREE.Mesh(new THREE.SphereGeometry(0.8,6,5), new THREE.MeshLambertMaterial({color:0x2a6a1a}));
+    leaves.position.set(0, 2, 0);
+    
+    treeGroup.add(trunk, leaves);
+    scene.add(treeGroup);
+    
+    const treeIndex = treeObjects.length;
+    trunk.userData = { type: 'tree', treeIndex: treeIndex };
+    leaves.userData = { type: 'tree', treeIndex: treeIndex };
+    treeMeshes.push(trunk, leaves);
+    
+    treeObjects.push({
+      group: treeGroup,
+      position: new THREE.Vector3(tx, 0, tz),
+      isCutDown: false,
+      respawnTimer: 0
+    });
+
     // Register obstacle
     obstacles.push({ x: tx, z: tz, radius: 0.8, type: 'tree' });
   }
 
   // Fence pen for cow
   const fenceMat = new THREE.MeshLambertMaterial({color:0x6a4a2a});
+  const fenceClickMeshes = []; // Invisible meshes for easier clicking
   for (let fx=-4; fx<=4; fx+=2) {
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.6,0.1), fenceMat);
     post.position.set(fx, 0.3, 5);
     scene.add(post);
+    post.userData = { type: 'fence', x: fx };
+    fenceMeshes.push(post);
     obstacles.push({ x: fx, z: 5.0, radius: 0.25, type: 'fence' });
+    
+    // Larger invisible post clickbox
+    const postClickBox = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 0.6), new THREE.MeshBasicMaterial({ visible: false }));
+    postClickBox.position.set(fx, 0.5, 5);
+    scene.add(postClickBox);
+    postClickBox.userData = { type: 'fence', x: fx };
+    fenceClickMeshes.push(postClickBox);
     
     if (fx<4) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(2,0.08,0.05), fenceMat);
       rail.position.set(fx+1, 0.4, 5);
       scene.add(rail);
+      rail.userData = { type: 'fence', x: fx+1 };
+      fenceMeshes.push(rail);
       // Register midpoint of the rail as obstacle
       obstacles.push({ x: fx+1.0, z: 5.0, radius: 0.25, type: 'fence' });
+
+      // Larger invisible rail clickbox
+      const railClickBox = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.0, 0.6), new THREE.MeshBasicMaterial({ visible: false }));
+      railClickBox.position.set(fx+1, 0.5, 5);
+      scene.add(railClickBox);
+      railClickBox.userData = { type: 'fence', x: fx+1 };
+      fenceClickMeshes.push(railClickBox);
     }
+  }
+
+  // Wall next to fence (from x = -8 to x = -4, at z = 5)
+  let wallHP = 1000;
+  const wallMat = new THREE.MeshLambertMaterial({color:0x555555});
+  wallSegment = new THREE.Mesh(new THREE.BoxGeometry(4, 1.5, 0.3), wallMat);
+  wallSegment.position.set(-6, 0.75, 5);
+  wallSegment.castShadow = true;
+  wallSegment.receiveShadow = true;
+  scene.add(wallSegment);
+  wallSegment.userData = { type: 'wall' };
+
+  function updateWallVisuals() {
+    if (!wallSegment) return;
+    if (wallHP <= 0) {
+      wallSegment.scale.set(1, 0.15, 1);
+      wallSegment.position.y = 0.75 * 0.15;
+      wallSegment.material.color.setHex(0x333333);
+    } else if (wallHP <= 250) {
+      wallSegment.scale.set(1, 0.5, 1);
+      wallSegment.position.y = 0.75 * 0.5;
+      wallSegment.material.color.setHex(0x504038);
+    } else if (wallHP <= 500) {
+      wallSegment.scale.set(1, 0.75, 1);
+      wallSegment.position.y = 0.75 * 0.75;
+      wallSegment.material.color.setHex(0x5a504a);
+    } else if (wallHP <= 750) {
+      wallSegment.scale.set(1, 0.9, 1);
+      wallSegment.position.y = 0.75 * 0.9;
+      wallSegment.material.color.setHex(0x605d5a);
+    } else {
+      wallSegment.scale.set(1, 1.0, 1);
+      wallSegment.position.y = 0.75;
+      wallSegment.material.color.setHex(0x555555);
+    }
+  }
+
+  // Register wall obstacles (at intervals so collision and avoidance work)
+  for (let wx = -8.0; wx <= -4.0; wx += 0.5) {
+    obstacles.push({ x: wx, z: 5.0, radius: 0.3, type: 'wall' });
   }
 
   const playerPivot = new THREE.Group();
@@ -379,6 +603,7 @@ function init() {
 
   let camAngle = Math.PI*0.75, camPitch = 0.6, camDist = 18;
   let isDragging = false, lastMX = 0, lastMY = 0;
+  let dragStartMX = 0, dragStartMY = 0, hasDraggedCamera = false;
 
   function loadModel(url, pivot, callback) {
     const loader = new THREE.GLTFLoader();
@@ -411,9 +636,18 @@ function init() {
 
   function loadPlayerRace(race) {
     clearPivot(playerPivot);
+    
+    // Create Player Melee Range Indicator (1.5 radius)
+    const pRingGeo = new THREE.RingGeometry(1.45, 1.55, 64);
+    pRingGeo.rotateX(-Math.PI / 2);
+    pRingMat = new THREE.MeshBasicMaterial({ color: 0x33ff33, side: THREE.DoubleSide, transparent: true, opacity: 0.5 });
+    playerCombatRing = new THREE.Mesh(pRingGeo, pRingMat);
+    playerPivot.add(playerCombatRing);
+
     morphMeshes = [];
     const defY = RACE_Y_OFFSETS[race] || 0;
     yOffset = defY;
+    playerCombatRing.position.y = -yOffset + 0.01;
     const slider = document.getElementById('yOffsetSlider');
     if (slider) {
       slider.value = defY;
@@ -482,6 +716,14 @@ function init() {
     loadModel(COW_MODEL, cowPivot, (group, model) => {
       cowModel = group;
       model.traverse(ch => { if(ch.isMesh) cowMeshes.push(ch); });
+      
+      // Cow Melee Range Indicator (1.5 radius)
+      const cRingGeo = new THREE.RingGeometry(1.45, 1.55, 64);
+      cRingGeo.rotateX(-Math.PI / 2);
+      cRingMat = new THREE.MeshBasicMaterial({ color: 0x33ff33, side: THREE.DoubleSide, transparent: true, opacity: 0.5 });
+      cowCombatRing = new THREE.Mesh(cRingGeo, cRingMat);
+      cowCombatRing.position.y = 0.01;
+      cowPivot.add(cowCombatRing);
     });
   }
 
@@ -561,17 +803,19 @@ function init() {
     if (playText) playText.innerText = playerHP+'/'+PLAYER_MAX_HP;
   }
 
-  function showHitsplat(damage, type, onPlayer) {
+  function showHitsplat(damage, type, targetType) {
     const el = document.createElement('div');
     el.className = 'hitsplat splat-' + type;
     el.innerText = damage;
     const worldPos = new THREE.Vector3();
-    if (onPlayer) {
+    if (targetType === 'player' || targetType === true) {
       worldPos.copy(playerPos);
       worldPos.y += 2.0;
-    } else {
+    } else if (targetType === 'cow' || targetType === false) {
       cowPivot.getWorldPosition(worldPos);
       worldPos.y += 1.5;
+    } else if (targetType === 'wall') {
+      worldPos.set(Math.max(-8, Math.min(-4, playerPos.x)), 1.2, 5.0);
     }
     const screenPos = worldPos.clone().project(camera);
     const x = (screenPos.x*0.5+0.5)*window.innerWidth;
@@ -585,6 +829,10 @@ function init() {
   function doAttack() {
     if (!inCombat || cowHP <= 0 || playerHP <= 0) return;
     if (getDistToCow() > ATTACK_RANGE) return; // must be near cow
+    if (isWallBetween(playerPos, cowPos)) {
+      showOverheadChat(true, "I can't reach through the wall!", 2000);
+      return;
+    }
     animState = 'punch';
     animTimerMs = 0;
     showOverheadChat(true, "Whack!", 1000);
@@ -592,38 +840,94 @@ function init() {
     const damage = hit ? MAX_HIT : 0;
     if (hit) {
       cowHP = Math.max(0, cowHP - damage);
-      showHitsplat(damage, 'red', false);
+      showHitsplat(damage, 'red', 'cow');
       showOverheadChat(false, "Ouch!", 1000);
     } else {
-      showHitsplat(0, 'blue', false);
+      showHitsplat(0, 'blue', 'cow');
     }
     updateHPBar();
     if (cowHP <= 0) {
       setTimeout(() => {
-        showHitsplat('☠️', 'red', false);
+        showHitsplat('☠️', 'red', 'cow');
         setTimeout(() => { cowHP = COW_MAX_HP; playerHP = PLAYER_MAX_HP; updateHPBar(); }, 3000);
       }, 300);
     }
   }
 
   function doCowAttack() {
-    if (!inCombat || cowHP <= 0 || playerHP <= 0) return;
+    if (cowHP <= 0 || playerHP <= 0) return;
     if (getDistToCow() > ATTACK_RANGE) return;
+    if (isWallBetween(playerPos, cowPos)) return;
     animState = 'block';
     animTimerMs = 0;
+    // Auto-enter combat when attacked
+    if (!inCombat) {
+      inCombat = true;
+      document.getElementById('cowOverhead').style.display = 'block';
+      document.getElementById('playerOverhead').style.display = 'block';
+      document.getElementById('combatPanel').style.display = 'flex';
+      document.getElementById('btnFight').style.display = 'none';
+      document.getElementById('btnStopFight').style.display = 'block';
+      updateHPBar();
+    }
+
+    if (autoRetaliate && !userWantsToMove) {
+      isTargetingCow = true;
+      isTargetingTree = false;
+      isTargetingFence = false;
+      isPunchingWall = false;
+      inWallCombat = false;
+      isChopping = false;
+      isJumpingFence = false;
+    }
     const hit = Math.random() < COW_HIT_CHANCE;
     const damage = hit ? COW_MAX_HIT : 0;
     if (hit) {
       playerHP = Math.max(0, playerHP - damage);
-      showHitsplat(damage, 'red', true);
+      showHitsplat(damage, 'red', 'player');
       showOverheadChat(true, "Ouch!", 1000);
     } else {
-      showHitsplat(0, 'blue', true);
+      showHitsplat(0, 'blue', 'player');
     }
     updateHPBar();
     if (playerHP <= 0) {
-      showHitsplat('☠️', 'red', true);
+      showHitsplat('☠️', 'red', 'player');
       setTimeout(() => { playerHP = PLAYER_MAX_HP; cowHP = COW_MAX_HP; stopCombat(); updateHPBar(); }, 3000);
+    }
+  }
+
+  function doWallAttack() {
+    if (wallHP <= 0 || playerHP <= 0) {
+      inWallCombat = false;
+      return;
+    }
+    animState = 'punch';
+    animTimerMs = 0;
+    showOverheadChat(true, "Hah!", 1000);
+    
+    if (Math.random() < 0.1) {
+      playerHP = Math.max(0, playerHP - 1);
+      showHitsplat(1, 'red', 'player');
+      showOverheadChat(true, "Ouch! My hand!", 1500);
+      updateHPBar();
+      if (playerHP <= 0) {
+        inWallCombat = false;
+        showHitsplat('☠️', 'red', 'player');
+        setTimeout(() => { playerHP = PLAYER_MAX_HP; updateHPBar(); }, 3000);
+      }
+    }
+    
+    if (Math.random() < 0.001) {
+      wallHP = Math.max(0, wallHP - 1);
+      showHitsplat(1, 'red', 'wall');
+      showOverheadChat(false, "Crack!", 1500);
+      updateWallVisuals();
+      if (wallHP <= 0) {
+        inWallCombat = false;
+        showHitsplat('☠️', 'red', 'wall');
+      }
+    } else {
+      showHitsplat(0, 'blue', 'wall');
     }
   }
 
@@ -649,6 +953,11 @@ function init() {
 
   document.getElementById('btnFight').onclick = startCombat;
   document.getElementById('btnStopFight').onclick = stopCombat;
+  document.getElementById('btnAutoRetaliate').onclick = e => {
+    autoRetaliate = !autoRetaliate;
+    e.target.innerText = 'Auto-Retaliate: ' + (autoRetaliate ? 'ON' : 'OFF');
+    e.target.classList.toggle('active', autoRetaliate);
+  };
   document.getElementById('cpFlee').onclick = startFear;
   document.getElementById('cpPunch').onclick = doAttack;
   document.getElementById('btnPunch').onclick = () => { animState='punch'; animTimerMs=0; };
@@ -664,6 +973,9 @@ function init() {
   document.getElementById('yOffsetSlider').oninput = e => {
     yOffset = parseFloat(e.target.value);
     document.getElementById('yOffsetVal').innerText = yOffset.toFixed(2);
+    if (playerCombatRing) {
+      playerCombatRing.position.y = -yOffset + 0.01;
+    }
   };
   document.getElementById('goblinArmSlider').oninput = e => {
     goblinArmZRot = parseFloat(e.target.value) / 100;
@@ -678,28 +990,462 @@ function init() {
     });
   };
 
+  // Tab Switching Logic
+  const btnTabVisuals = document.getElementById('btnTabVisuals');
+  const btnTabRuneLite = document.getElementById('btnTabRuneLite');
+  const panelVisuals = document.getElementById('panelVisuals');
+  const panelRuneLite = document.getElementById('panelRuneLite');
+
+  if (btnTabVisuals && btnTabRuneLite) {
+    btnTabVisuals.onclick = () => {
+      btnTabVisuals.classList.add('active');
+      btnTabRuneLite.classList.remove('active');
+      panelVisuals.style.display = 'block';
+      panelRuneLite.style.display = 'none';
+    };
+    btnTabRuneLite.onclick = () => {
+      btnTabRuneLite.classList.add('active');
+      btnTabVisuals.classList.remove('active');
+      panelVisuals.style.display = 'none';
+      panelRuneLite.style.display = 'block';
+    };
+  }
+
+  // DOM elements for hover and context menu
+  const hoverTooltip = document.getElementById('hoverTooltip');
+  const topActionText = document.getElementById('topActionText');
+  if (topActionText) topActionText.innerHTML = '<span style="color:#ffffff;">Walk here</span>';
+  const contextMenu = document.getElementById('contextMenu');
+
+  let isPunchingWall = false;
+
+  // Left click option execution function
+  function executeAction(actionType, targetType, targetIndex, point) {
+    inWallCombat = false;
+    isPunchingWall = false;
+
+    if (targetType === 'cow') {
+      if (actionType === 'attack') {
+        isTargetingCow = true;
+        isTargetingTree = false;
+        isTargetingFence = false;
+        isPunchingWall = false;
+        userWantsToMove = false;
+        showOverheadChat(true, "Attacking Cow...", 1000);
+      } else if (actionType === 'examine') {
+        showOverheadChat(true, "Examine: A sturdy, brown dairy cow.", 3000);
+      } else if (actionType === 'walk') {
+        isTargetingCow = false;
+        isTargetingTree = false;
+        isTargetingFence = false;
+        isPunchingWall = false;
+        const cp = new THREE.Vector3();
+        cowPivot.getWorldPosition(cp);
+        targetPos.copy(cp);
+        isMoving = true;
+        userWantsToMove = true;
+      }
+    } else if (targetType === 'tree') {
+      if (actionType === 'chop') {
+        if (treeObjects[targetIndex].isCutDown) return;
+        isTargetingTree = true;
+        targetedTreeIndex = targetIndex;
+        isTargetingCow = false;
+        isTargetingFence = false;
+        isPunchingWall = false;
+        userWantsToMove = false;
+        stopCombat();
+        showOverheadChat(true, "Chopping Tree...", 1000);
+      } else if (actionType === 'examine') {
+        showOverheadChat(true, "Examine: A common oak tree.", 3000);
+      } else if (actionType === 'walk') {
+        isTargetingTree = false;
+        isTargetingCow = false;
+        isTargetingFence = false;
+        isPunchingWall = false;
+        targetPos.copy(treeObjects[targetIndex].position);
+        isMoving = true;
+        userWantsToMove = true;
+      }
+    } else if (targetType === 'fence') {
+      if (actionType === 'jump') {
+        isTargetingFence = true;
+        targetedFenceX = targetIndex; // targetIndex holds x position
+        isTargetingCow = false;
+        isTargetingTree = false;
+        isPunchingWall = false;
+        userWantsToMove = false;
+        stopCombat();
+        showOverheadChat(true, "Heading to fence...", 1000);
+      } else if (actionType === 'examine') {
+        showOverheadChat(true, "Examine: A standard wooden fence.", 3000);
+      }
+    } else if (targetType === 'wall') {
+      if (actionType === 'punch') {
+        isPunchingWall = true;
+        isTargetingCow = false;
+        isTargetingTree = false;
+        isTargetingFence = false;
+        userWantsToMove = false;
+        stopCombat();
+        showOverheadChat(true, "Heading to wall...", 1000);
+      } else if (actionType === 'jump') {
+        isTargetingFence = true;
+        targetedFenceX = -6; // center of wall
+        isTargetingCow = false;
+        isTargetingTree = false;
+        isPunchingWall = false;
+        userWantsToMove = false;
+        stopCombat();
+        showOverheadChat(true, "Heading to rubble...", 1000);
+      } else if (actionType === 'examine') {
+        showOverheadChat(true, `Examine: A solid wall. HP: ${wallHP}/1000.`, 3000);
+      }
+    } else if (targetType === 'ground') {
+      if (actionType === 'walk') {
+        isTargetingCow = false;
+        isTargetingTree = false;
+        isTargetingFence = false;
+        isPunchingWall = false;
+        isRunning = false;
+        const btnRun = document.getElementById('btnRun');
+        if (btnRun) {
+          btnRun.innerText = 'Run: OFF';
+          btnRun.classList.remove('active');
+        }
+        targetPos.copy(point);
+        isMoving = true;
+        userWantsToMove = true;
+      } else if (actionType === 'run') {
+        isTargetingCow = false;
+        isTargetingTree = false;
+        isTargetingFence = false;
+        isPunchingWall = false;
+        isRunning = true;
+        const btnRun = document.getElementById('btnRun');
+        if (btnRun) {
+          btnRun.innerText = 'Run: ON';
+          btnRun.classList.add('active');
+        }
+        targetPos.copy(point);
+        isMoving = true;
+        userWantsToMove = true;
+      } else if (actionType === 'examine') {
+        showOverheadChat(true, "Examine: Just normal ground.", 3000);
+      }
+    }
+  }
+
+  function createClickConfirmation(obj, clientX, clientY) {
+    if (!obj || !obj.point) return;
+
+    // 1. 2D Cursor click hit marker (CoD style)
+    const marker2D = document.createElement('div');
+    marker2D.className = 'hitmarker-2d';
+    marker2D.style.left = clientX + 'px';
+    marker2D.style.top = clientY + 'px';
+    const markerColor = (obj.type === 'ground') ? 'yellow' : 'red';
+    marker2D.style.backgroundImage = `url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M4,4 L8,8 M20,4 L16,8 M4,20 L8,16 M20,20 L16,16" stroke="${markerColor}" stroke-width="2.5" stroke-linecap="round"/></svg>')`;
+    document.body.appendChild(marker2D);
+    setTimeout(() => marker2D.remove(), 350);
+
+    // 2. 3D Click Marker in world (RuneScape style yellow/red X)
+    const color = (obj.type === 'ground') ? 0xdddd00 : 0xff3333;
+    const markerGeo = new THREE.RingGeometry(0.01, 0.22, 4);
+    markerGeo.rotateX(-Math.PI / 2);
+    markerGeo.rotateY(Math.PI / 4);
+    const markerMat = new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide, transparent: true, opacity: 1.0 });
+    const markerMesh = new THREE.Mesh(markerGeo, markerMat);
+    markerMesh.position.copy(obj.point);
+    markerMesh.position.y += 0.05;
+    scene.add(markerMesh);
+
+    activeClickMarkers.push({
+      mesh: markerMesh,
+      timer: 0,
+      duration: 0.4
+    });
+
+    // 3. 3D Hitbox highlight (fades over 0.8 seconds)
+    if (obj.type !== 'ground') {
+      let targetMesh = null;
+      if (obj.type === 'cow') {
+        targetMesh = cowModel;
+      } else if (obj.type === 'tree') {
+        if (treeObjects[obj.index]) {
+          targetMesh = treeObjects[obj.index].group;
+        }
+      } else if (obj.type === 'fence') {
+        targetMesh = fenceMeshes.find(m => m.userData.x === obj.index);
+      } else if (obj.type === 'wall') {
+        targetMesh = wallSegment;
+      }
+
+      if (targetMesh) {
+        const boxHelper = new THREE.BoxHelper(targetMesh, 0x00ffff);
+        boxHelper.material.transparent = true;
+        boxHelper.material.opacity = 1.0;
+        scene.add(boxHelper);
+        activeHitboxes.push({
+          helper: boxHelper,
+          timer: 0,
+          duration: 0.8
+        });
+      }
+    }
+  }
+
+  // Hover detection raycast function
+  function getHoveredObject(clientX, clientY) {
+    const rc = new THREE.Raycaster();
+    const mouse = new THREE.Vector2((clientX/window.innerWidth)*2-1, -(clientY/window.innerHeight)*2+1);
+    rc.setFromCamera(mouse, camera);
+    
+    // 1. Raycast against Cow
+    const cowIntersects = rc.intersectObjects(cowMeshes, true);
+    if (cowIntersects.length > 0) {
+      return { type: 'cow', point: cowIntersects[0].point };
+    }
+    
+    // 2. Raycast against active Trees
+    const activeTreeMeshes = treeMeshes.filter(m => {
+      const idx = m.userData.treeIndex;
+      return idx !== undefined && !treeObjects[idx].isCutDown;
+    });
+    const treeIntersects = rc.intersectObjects(activeTreeMeshes, true);
+    if (treeIntersects.length > 0) {
+      const treeIdx = treeIntersects[0].object.userData.treeIndex;
+      return { type: 'tree', index: treeIdx, point: treeIntersects[0].point };
+    }
+
+    // 3. Raycast against Fence Click Boxes
+    const fenceIntersects = rc.intersectObjects(fenceClickMeshes, true);
+    if (fenceIntersects.length > 0) {
+      const fx = fenceIntersects[0].object.userData.x;
+      return { type: 'fence', index: fx, point: fenceIntersects[0].point };
+    }
+
+    // 3.5 Raycast against Wall
+    const wallIntersects = rc.intersectObjects([wallSegment], true);
+    if (wallIntersects.length > 0) {
+      return { type: 'wall', point: wallIntersects[0].point };
+    }
+    
+    // 4. Raycast against Ground
+    const groundIntersects = rc.intersectObjects([ground], true);
+    if (groundIntersects.length > 0) {
+      return { type: 'ground', point: groundIntersects[0].point };
+    }
+    
+    return null;
+  }
+
   // Mouse controls
   window.addEventListener('mousedown', e => {
-    if (e.target.closest('#controls,#combatPanel,#hud')) return;
-    if (e.button===0) {
-      const rc = new THREE.Raycaster();
-      const mouse = new THREE.Vector2((e.clientX/window.innerWidth)*2-1, -(e.clientY/window.innerHeight)*2+1);
-      rc.setFromCamera(mouse, camera);
-      const plane = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
-      const pt = new THREE.Vector3();
-      if (rc.ray.intersectPlane(plane, pt)) { targetPos.copy(pt); isMoving=true; userWantsToMove=true; }
+    // Hide context menu if clicking elsewhere
+    if (contextMenu.style.display === 'block') {
+      contextMenu.style.display = 'none';
+      if (e.target.closest('#contextMenu')) return;
+      e.preventDefault();
+      return;
     }
-    if (e.button===2) { isDragging=true; lastMX=e.clientX; lastMY=e.clientY; }
+
+    if (e.target.closest('#controls,#combatPanel,#hud')) return;
+
+    if (e.button === 0) {
+      // Left click triggers default action
+      const obj = getHoveredObject(e.clientX, e.clientY);
+      if (obj) {
+        createClickConfirmation(obj, e.clientX, e.clientY);
+        let action = 'walk';
+        if (obj.type === 'cow') {
+          action = document.getElementById('swapCowSelect').value;
+        } else if (obj.type === 'tree') {
+          action = document.getElementById('swapTreeSelect').value;
+        } else if (obj.type === 'fence') {
+          action = document.getElementById('swapFenceSelect').value;
+        } else if (obj.type === 'wall') {
+          action = wallHP > 0 ? 'punch' : 'jump';
+        } else if (obj.type === 'ground') {
+          action = document.getElementById('swapGroundSelect').value;
+        }
+        executeAction(action, obj.type, obj.index, obj.point);
+      }
+    }
+    if (e.button === 2) { 
+      isDragging = true; 
+      lastMX = e.clientX; 
+      lastMY = e.clientY; 
+      dragStartMX = e.clientX;
+      dragStartMY = e.clientY;
+      hasDraggedCamera = false;
+    }
   });
+
   window.addEventListener('mousemove', e => {
     if (isDragging) {
       camAngle -= (e.clientX-lastMX)*0.01;
       camPitch = Math.max(0.1, Math.min(1.4, camPitch-(e.clientY-lastMY)*0.01));
       lastMX=e.clientX; lastMY=e.clientY;
+      const dist = Math.hypot(e.clientX - dragStartMX, e.clientY - dragStartMY);
+      if (dist > 5) {
+        hasDraggedCamera = true;
+      }
+    }
+
+    // Hover tooltip updating
+    if (e.target.closest('#controls,#combatPanel,#hud,#contextMenu')) {
+      hoverTooltip.style.display = 'none';
+      if (topActionText) topActionText.style.display = 'none';
+      hoveredObject = null;
+      return;
+    }
+    if (topActionText) topActionText.style.display = 'block';
+
+    hoveredObject = getHoveredObject(e.clientX, e.clientY);
+
+    let text = '';
+    if (hoveredObject) {
+      if (hoveredObject.type === 'cow') {
+        const val = document.getElementById('swapCowSelect').value;
+        if (val === 'attack') text = '<span style="color:#00ffff;">Attack</span> Cow';
+        else if (val === 'examine') text = '<span style="color:#ffaa00;">Examine</span> Cow';
+        else text = '<span style="color:#ffffff;">Walk here</span> Cow';
+      } else if (hoveredObject.type === 'tree') {
+        const val = document.getElementById('swapTreeSelect').value;
+        if (val === 'chop') text = '<span style="color:#00ff00;">Chop down</span> Tree';
+        else if (val === 'examine') text = '<span style="color:#ffaa00;">Examine</span> Tree';
+        else text = '<span style="color:#ffffff;">Walk here</span> Tree';
+      } else if (hoveredObject.type === 'fence') {
+        const val = document.getElementById('swapFenceSelect').value;
+        if (val === 'jump') text = '<span style="color:#00ff00;">Jump-over</span> Fence';
+        else text = '<span style="color:#ffaa00;">Examine</span> Fence';
+      } else if (hoveredObject.type === 'wall') {
+        if (wallHP > 0) {
+          text = '<span style="color:#00ffff;">Punch</span> Wall';
+        } else {
+          text = '<span style="color:#00ff00;">Jump-over</span> Rubble';
+        }
+      } else if (hoveredObject.type === 'ground') {
+        const val = document.getElementById('swapGroundSelect').value;
+        if (val === 'walk') text = '<span style="color:#ffffff;">Walk here</span>';
+        else if (val === 'run') text = '<span style="color:#00ffff;">Run here</span>';
+        else text = '<span style="color:#ffaa00;">Examine</span> Ground';
+      }
+    } else {
+      const val = document.getElementById('swapGroundSelect').value;
+      if (val === 'walk') text = '<span style="color:#ffffff;">Walk here</span>';
+      else if (val === 'run') text = '<span style="color:#00ffff;">Run here</span>';
+      else text = '<span style="color:#ffaa00;">Examine</span> Ground';
+    }
+
+    if (topActionText) topActionText.innerHTML = text;
+
+    // Display floating tooltip near the mouse ONLY for interactive entities (Cow, Tree, Fence), NOT ground.
+    if (hoveredObject && hoveredObject.type !== 'ground') {
+      hoverTooltip.style.left = (e.clientX + 12) + 'px';
+      hoverTooltip.style.top = (e.clientY + 12) + 'px';
+      hoverTooltip.style.display = 'block';
+      hoverTooltip.innerHTML = text;
+    } else {
+      hoverTooltip.style.display = 'none';
     }
   });
+
   window.addEventListener('mouseup', e => { if(e.button===2) isDragging=false; });
-  window.addEventListener('contextmenu', e => e.preventDefault());
+  window.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (hasDraggedCamera) {
+      hasDraggedCamera = false;
+      return;
+    }
+    if (e.target.closest('#controls,#combatPanel,#hud')) return;
+
+    const obj = hoveredObject || getHoveredObject(e.clientX, e.clientY);
+    if (!obj || obj.type === 'ground') return;
+    lastRightClickX = e.clientX;
+    lastRightClickY = e.clientY;
+
+    let options = [];
+    if (obj.type === 'cow') {
+      options = [
+        { key: 'attack', text: '<span style="color:#00ffff;">Attack</span> Cow' },
+        { key: 'examine', text: '<span style="color:#ffaa00;">Examine</span> Cow' },
+        { key: 'walk', text: '<span style="color:#ffffff;">Walk here</span> Cow' }
+      ];
+      const defaultVal = document.getElementById('swapCowSelect').value;
+      options.sort((a, b) => (a.key === defaultVal ? -1 : b.key === defaultVal ? 1 : 0));
+    } else if (obj.type === 'tree') {
+      options = [
+        { key: 'chop', text: '<span style="color:#00ff00;">Chop down</span> Tree' },
+        { key: 'examine', text: '<span style="color:#ffaa00;">Examine</span> Tree' },
+        { key: 'walk', text: '<span style="color:#ffffff;">Walk here</span> Tree' }
+      ];
+      const defaultVal = document.getElementById('swapTreeSelect').value;
+      options.sort((a, b) => (a.key === defaultVal ? -1 : b.key === defaultVal ? 1 : 0));
+    } else if (obj.type === 'fence') {
+      options = [
+        { key: 'jump', text: '<span style="color:#00ff00;">Jump-over</span> Fence' },
+        { key: 'examine', text: '<span style="color:#ffaa00;">Examine</span> Fence' }
+      ];
+      const defaultVal = document.getElementById('swapFenceSelect').value;
+      options.sort((a, b) => (a.key === defaultVal ? -1 : b.key === defaultVal ? 1 : 0));
+    } else if (obj.type === 'wall') {
+      if (wallHP > 0) {
+        options = [
+          { key: 'punch', text: '<span style="color:#00ffff;">Punch</span> Wall' },
+          { key: 'examine', text: '<span style="color:#ffaa00;">Examine</span> Wall' }
+        ];
+      } else {
+        options = [
+          { key: 'jump', text: '<span style="color:#00ff00;">Jump-over</span> Rubble' },
+          { key: 'examine', text: '<span style="color:#ffaa00;">Examine</span> Rubble' }
+        ];
+      }
+    } else if (obj.type === 'ground') {
+      options = [
+        { key: 'walk', text: '<span style="color:#ffffff;">Walk here</span> Ground' },
+        { key: 'run', text: '<span style="color:#00ffff;">Run here</span> Ground' },
+        { key: 'examine', text: '<span style="color:#ffaa00;">Examine</span> Ground' }
+      ];
+      const defaultVal = document.getElementById('swapGroundSelect').value;
+      options.sort((a, b) => (a.key === defaultVal ? -1 : b.key === defaultVal ? 1 : 0));
+    }
+
+    contextMenu.innerHTML = '';
+    
+    const header = document.createElement('div');
+    header.style.padding = '3px 8px';
+    header.style.color = '#888';
+    header.style.fontSize = '10px';
+    header.style.borderBottom = '1px solid #4a3a2a';
+    header.innerText = 'Choose Option';
+    contextMenu.appendChild(header);
+
+    options.forEach(opt => {
+      const el = document.createElement('div');
+      el.className = 'context-option';
+      el.innerHTML = opt.text;
+      el.onclick = () => {
+        createClickConfirmation(obj, lastRightClickX, lastRightClickY);
+        executeAction(opt.key, obj.type, obj.index, obj.point);
+        contextMenu.style.display = 'none';
+      };
+      contextMenu.appendChild(el);
+    });
+
+    const cancelEl = document.createElement('div');
+    cancelEl.className = 'context-option';
+    cancelEl.innerHTML = '<span style="color:#ffffff;">Cancel</span>';
+    cancelEl.onclick = () => {
+      contextMenu.style.display = 'none';
+    };
+    contextMenu.appendChild(cancelEl);
+
+    contextMenu.style.left = e.clientX + 'px';
+    contextMenu.style.top = e.clientY + 'px';
+    contextMenu.style.display = 'block';
+  });
   window.addEventListener('wheel', e => { camDist=Math.max(3,Math.min(60,camDist+e.deltaY*0.02)); }, {passive:true});
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth/window.innerHeight;
@@ -710,6 +1456,90 @@ function init() {
   // Tick system
   let tickAccum = 0;
   let lastTime = performance.now();
+
+  function isWallBetween(posA, posB) {
+    if (wallHP <= 0) return false;
+    const wallZ = 5.0;
+    const minX = -8.2;
+    const maxX = -3.8;
+    
+    const az = posA.z;
+    const bz = posB.z;
+    
+    if ((az < wallZ && bz < wallZ) || (az > wallZ && bz > wallZ)) {
+      return false;
+    }
+    
+    const t = (wallZ - az) / (bz - az);
+    const crossX = posA.x + t * (posB.x - posA.x);
+    
+    return (crossX >= minX && crossX <= maxX);
+  }
+
+  function getNavigationTarget(fromPos, finalTarget) {
+    const barrierZ = 5.0;
+    const minX = -8.2; // Left edge of wall
+    const maxX = 4.8;  // Right edge of fence
+    
+    const fromZ = fromPos.z;
+    const toZ = finalTarget.z;
+    
+    if ((fromZ < barrierZ && toZ > barrierZ) || (fromZ > barrierZ && toZ < barrierZ)) {
+      const t = (barrierZ - fromZ) / (toZ - fromZ);
+      const crossX = fromPos.x + t * (finalTarget.x - fromPos.x);
+      
+      if (crossX >= minX && crossX <= maxX) {
+        // If our current position has already cleared the barrier horizontally,
+        // we can just walk straight across the Z barrier line!
+        if (fromPos.x < minX) {
+          return new THREE.Vector3(fromPos.x, 0, toZ);
+        }
+        if (fromPos.x > maxX) {
+          return new THREE.Vector3(fromPos.x, 0, toZ);
+        }
+        
+        const distToLeft = Math.abs(fromPos.x - minX);
+        const distToRight = Math.abs(fromPos.x - maxX);
+        const edgeX = distToLeft < distToRight ? minX - 1.2 : maxX + 1.2;
+        const detourZ = fromZ < barrierZ ? barrierZ - 1.2 : barrierZ + 1.2;
+        return new THREE.Vector3(edgeX, 0, detourZ);
+      }
+    }
+    return finalTarget;
+  }
+
+  function getPathPoints(fromPos, finalTarget) {
+    const points = [fromPos.clone()];
+    let current = fromPos.clone();
+    let limit = 0;
+    while (limit < 5) {
+      const next = getNavigationTarget(current, finalTarget);
+      if (next.distanceTo(finalTarget) < 0.05) {
+        points.push(finalTarget.clone());
+        break;
+      }
+      points.push(next.clone());
+      current.copy(next);
+      limit++;
+    }
+    return points;
+  }
+
+  function updatePathLine() {
+    if (!pathLine) return;
+    if (isMoving && userWantsToMove) {
+      const pts = getPathPoints(playerPos, targetPos);
+      const arr = [];
+      for (let p of pts) {
+        arr.push(p.x, 0.08, p.z);
+      }
+      pathLine.geometry.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+      pathLine.geometry.attributes.position.needsUpdate = true;
+      pathLine.visible = true;
+    } else {
+      pathLine.visible = false;
+    }
+  }
 
   function resolveCollisions(pos, radius = 0.5) {
     for (let obs of obstacles) {
@@ -732,7 +1562,9 @@ function init() {
     let closestObstacle = null;
     let closestDist = 999;
     for (let obs of obstacles) {
+      if (obs.type === 'fence' || obs.type === 'wall') continue;
       let obsPos = new THREE.Vector3(obs.x, 0, obs.z);
+      if (obsPos.distanceTo(toPos) < 0.2) continue;
       let toObs = new THREE.Vector3().subVectors(obsPos, fromPos);
       let projection = toObs.dot(desiredDir);
       if (projection > 0 && projection < 3.0) {
@@ -762,16 +1594,17 @@ function init() {
     const distToSpawn = playerPos.distanceTo(cowSpawnPos);
     
     if (cowState === 'idle') {
-      // Aggression circle of radius 8.0 around cowSpawnPos
       if (distToSpawn <= 8.0) {
         cowState = 'chase';
-        startCombat();
+        showOverheadChat(false, "Moo! (Aggroed)", 2000);
+        document.getElementById('cowOverhead').style.display = 'block';
+        updateHPBar();
       } else {
         cowWanderDelayTimer += dt;
         if (cowWanderDelayTimer >= cowWanderDelay) {
           if (cowWanderTimer <= 0) {
             const angle = Math.random() * Math.PI * 2;
-            const dist = Math.random() * 6.0; // roam within the 8.0 radius circle
+            const dist = Math.random() * 6.0;
             cowWanderTarget.set(
               cowSpawnPos.x + Math.cos(angle) * dist,
               0,
@@ -783,11 +1616,13 @@ function init() {
         
         if (cowWanderTimer > 0) {
           cowWanderTimer -= dt;
-          const dir = new THREE.Vector3().subVectors(cowWanderTarget, cowPos);
+          const navTarget = getNavigationTarget(cowPos, cowWanderTarget);
+          const steerDir = getSteeringDir(cowPos, navTarget);
+          const dir = new THREE.Vector3().subVectors(navTarget, cowPos);
           if (dir.length() > 0.1) {
             dir.y = 0;
-            cowPivot.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI;
-            cowPos.addScaledVector(dir.normalize(), cowSpeed);
+            cowPivot.rotation.y = Math.atan2(steerDir.x, steerDir.z) + Math.PI;
+            cowPos.addScaledVector(steerDir, cowSpeed);
           } else {
             cowWanderTimer = 0;
             cowWanderDelayTimer = 0;
@@ -796,8 +1631,11 @@ function init() {
         }
       }
     } else if (cowState === 'chase') {
-      if (distToPlayer > 1.8) {
-        const steerDir = getSteeringDir(cowPos, playerPos);
+      const dist = cowPos.distanceTo(playerPos);
+      const isBlocked = isWallBetween(cowPos, playerPos);
+      if (dist > 1.8 || isBlocked) {
+        const navTarget = getNavigationTarget(cowPos, playerPos);
+        const steerDir = getSteeringDir(cowPos, navTarget);
         cowPivot.rotation.y = Math.atan2(steerDir.x, steerDir.z) + Math.PI;
         cowPos.addScaledVector(steerDir, cowSpeed);
         
@@ -824,8 +1662,8 @@ function init() {
         isCowStuck = false;
       }
       
-      // Retreat if cow/player goes too far from spawn (12.0 units)
-      if (cowPos.distanceTo(cowSpawnPos) > 12.0 || distToSpawn > 12.0) {
+      // Only retreat if player leaves aggro zone and cow goes far, or cow goes extremely far
+      if (cowPos.distanceTo(cowSpawnPos) > 18.0 || (distToSpawn > 8.0 && cowPos.distanceTo(cowSpawnPos) > 12.0)) {
         cowState = 'retreat';
         inCombat = false;
         stopCombat();
@@ -834,8 +1672,10 @@ function init() {
       const dir = new THREE.Vector3().subVectors(cowSpawnPos, cowPos);
       if (dir.length() > 0.2) {
         dir.y = 0;
-        cowPivot.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI;
-        cowPos.addScaledVector(dir.normalize(), cowSpeed * 1.5);
+        const navTarget = getNavigationTarget(cowPos, cowSpawnPos);
+        const steerDir = getSteeringDir(cowPos, navTarget);
+        cowPivot.rotation.y = Math.atan2(steerDir.x, steerDir.z) + Math.PI;
+        cowPos.addScaledVector(steerDir, cowSpeed * 1.5);
       } else {
         cowState = 'idle';
         showOverheadChat(false, "Moo (Home)", 2000);
@@ -865,12 +1705,61 @@ function init() {
     keysPressed[e.code] = false;
   });
 
+  function getCowTargetPos() {
+    const cz = cowPos.z;
+    const pz = playerPos.z;
+    if ((cz < 5.0 && pz > 5.0) || (cz > 5.0 && pz < 5.0)) {
+      if (Math.abs(cowPos.x) < 4.8) {
+        const edgeX = cowPos.x < 0 ? -4.8 : 4.8;
+        const targetZ = cz < 5.0 ? 4.4 : 5.6;
+        return new THREE.Vector3(edgeX, 0, targetZ);
+      } else {
+        const targetZ = pz > 5.0 ? 5.6 : 4.4;
+        return new THREE.Vector3(cowPos.x, 0, targetZ);
+      }
+    }
+    return playerPos;
+  }
+
   function animate() {
     requestAnimationFrame(animate);
     const now = performance.now();
     const dt = now - lastTime;
     lastTime = now;
     tickAccum += dt;
+    updatePathLine();
+
+    // Update active 3D click markers
+    for (let i = activeClickMarkers.length - 1; i >= 0; i--) {
+      const marker = activeClickMarkers[i];
+      marker.timer += dt / 1000;
+      const progress = marker.timer / marker.duration;
+      if (progress >= 1.0) {
+        scene.remove(marker.mesh);
+        marker.mesh.geometry.dispose();
+        marker.mesh.material.dispose();
+        activeClickMarkers.splice(i, 1);
+      } else {
+        const scale = 1.5 - progress * 1.0;
+        marker.mesh.scale.set(scale, scale, scale);
+        marker.mesh.material.opacity = 1.0 - progress;
+      }
+    }
+
+    // Update active 3D hitboxes
+    for (let i = activeHitboxes.length - 1; i >= 0; i--) {
+      const hb = activeHitboxes[i];
+      hb.timer += dt / 1000;
+      const progress = hb.timer / hb.duration;
+      if (progress >= 1.0) {
+        scene.remove(hb.helper);
+        hb.helper.geometry.dispose();
+        hb.helper.material.dispose();
+        activeHitboxes.splice(i, 1);
+      } else {
+        hb.helper.material.opacity = 1.0 - progress;
+      }
+    }
 
     // Process ticks
     while (tickAccum >= TICK_MS) {
@@ -884,10 +1773,20 @@ function init() {
           doAttack();
         }
       }
+      if (inWallCombat && wallHP > 0 && playerHP > 0 && (tickCount - lastAttackTick) >= ATTACK_TICKS) {
+        const wallTargetPt = new THREE.Vector3(Math.max(-8, Math.min(-4, playerPos.x)), 0, playerPos.z < 5.0 ? 4.3 : 5.7);
+        const dist = playerPos.distanceTo(wallTargetPt);
+        if (dist <= 0.5 || (Math.abs(playerPos.z - wallTargetPt.z) < 0.3 && playerPos.x >= -8.5 && playerPos.x <= -3.5)) {
+          if (!isMoving) {
+            lastAttackTick = tickCount;
+            doWallAttack();
+          }
+        }
+      }
     }
 
     // Cow attack timer (2200ms intervals)
-    if (inCombat && cowHP > 0 && playerHP > 0 && cowState === 'chase' && !isCowStuck) {
+    if (cowHP > 0 && playerHP > 0 && cowState === 'chase' && !isCowStuck) {
       const dist = getDistToCow();
       if (dist <= ATTACK_RANGE) {
         if (lastCowAttackTick === -999) lastCowAttackTick = 0;
@@ -937,14 +1836,104 @@ function init() {
     const moveSpeed = (isRunning || isFeared) ? 0.08 : 0.04;
     let currentSpeedMS = 0.0;
     
+    if (isTargetingCow) {
+      const cp = new THREE.Vector3();
+      cowPivot.getWorldPosition(cp);
+      const dist = getDistToCow();
+      if (dist <= ATTACK_RANGE) {
+        isMoving = false;
+        isTargetingCow = false;
+        if (!inCombat) {
+          startCombat();
+        }
+      } else {
+        targetPos.copy(cp);
+        isMoving = true;
+        userWantsToMove = false;
+      }
+    }
+
+    if (isTargetingTree && targetedTreeIndex !== -1) {
+      const tree = treeObjects[targetedTreeIndex];
+      const dist = playerPos.distanceTo(tree.position);
+      if (dist <= 2.5) {
+        isMoving = false;
+        isTargetingTree = false;
+        const dir = new THREE.Vector3().subVectors(tree.position, playerPos);
+        dir.y = 0;
+        if (dir.length() > 0.01) {
+          playerPivot.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI;
+        }
+        isChopping = true;
+        chopActionTimer = 2000;
+        animState = 'punch';
+        animTimerMs = 0;
+        showOverheadChat(true, "You swing your axe...", 2000);
+      } else {
+        targetPos.copy(tree.position);
+        isMoving = true;
+        userWantsToMove = false;
+      }
+    }
+
+    if (isChopping) {
+      chopActionTimer -= dt;
+      if (animState === 'idle') {
+        animState = 'punch';
+        animTimerMs = 0;
+      }
+      if (userWantsToMove) {
+        isChopping = false;
+        animState = 'idle';
+      } else if (chopActionTimer <= 0) {
+        isChopping = false;
+        animState = 'idle';
+        showOverheadChat(true, "You get some logs.", 2000);
+        const tree = treeObjects[targetedTreeIndex];
+        tree.isCutDown = true;
+        tree.group.visible = false;
+        tree.respawnTimer = 10000;
+        targetedTreeIndex = -1;
+      }
+    }
+
+    for (let tree of treeObjects) {
+      if (tree.isCutDown) {
+        tree.respawnTimer -= dt;
+        if (tree.respawnTimer <= 0) {
+          tree.isCutDown = false;
+          tree.group.visible = true;
+        }
+      }
+    }
+    
+    if (isPunchingWall) {
+      const wallTargetPt = new THREE.Vector3(Math.max(-8, Math.min(-4, playerPos.x)), 0, playerPos.z < 5.0 ? 4.3 : 5.7);
+      const dist = playerPos.distanceTo(wallTargetPt);
+      if (dist <= 0.5 || (Math.abs(playerPos.z - wallTargetPt.z) < 0.3 && playerPos.x >= -8.5 && playerPos.x <= -3.5)) {
+        isMoving = false;
+        isPunchingWall = false;
+        inWallCombat = true;
+        playerPivot.rotation.y = playerPos.z < 5.0 ? Math.PI : 0;
+        lastAttackTick = tickCount - ATTACK_TICKS + 1;
+      } else {
+        targetPos.copy(wallTargetPt);
+        isMoving = true;
+        userWantsToMove = false;
+      }
+    }
+
     if (inCombat) {
       if (userWantsToMove) {
-        // Keep targetPos as set by the user click
+        if (getDistToCow() > ATTACK_RANGE + 0.5) {
+          stopCombat();
+        }
       } else {
         const cp = new THREE.Vector3();
         cowPivot.getWorldPosition(cp);
         const dist = getDistToCow();
-        if (dist <= ATTACK_RANGE) {
+        const isBlocked = isWallBetween(playerPos, cp);
+        if (dist <= ATTACK_RANGE && !isBlocked) {
           isMoving = false;
           walkWeight = Math.max(0, walkWeight - 0.2);
         } else {
@@ -954,11 +1943,59 @@ function init() {
       }
     }
 
+    // Fence Jump Physics update
+    if (isJumpingFence) {
+      jumpFenceTimer += dt;
+      const t = Math.min(1.0, jumpFenceTimer / 600);
+      playerPos.lerpVectors(jumpStartPos, jumpEndPos, t);
+      jumpHeight = 1.0 * Math.sin(t * Math.PI);
+      if (t >= 1.0) {
+        isJumpingFence = false;
+        jumpHeight = 0;
+      }
+    }
+
+    if (isTargetingFence) {
+      const targetZ = playerPos.z < 5.0 ? 4.3 : 5.7;
+      const targetFencePt = new THREE.Vector3(targetedFenceX, 0, targetZ);
+      const dist = playerPos.distanceTo(targetFencePt);
+      if (dist <= 0.3 || (Math.abs(playerPos.z - targetZ) < 0.2 && Math.abs(playerPos.x - targetedFenceX) < 0.5)) {
+        isMoving = false;
+        isTargetingFence = false;
+        
+        // Face the fence
+        playerPivot.rotation.y = playerPos.z < 5.0 ? Math.PI : 0;
+        
+        isJumpingFence = true;
+        jumpFenceTimer = 0;
+        jumpStartPos.copy(playerPos);
+        jumpEndPos.copy(playerPos);
+        jumpEndPos.z = playerPos.z < 5.0 ? 5.7 : 4.3;
+        
+        const checkTypes = [
+          "Agility check: Passed!",
+          "Constitution check: High!",
+          "Confidence check: Maximum!",
+          "Health Insurance check: Approved!"
+        ];
+        const checkText = checkTypes[Math.floor(Math.random() * checkTypes.length)];
+        showOverheadChat(true, checkText, 1500);
+      } else {
+        targetPos.copy(targetFencePt);
+        isMoving = true;
+        userWantsToMove = false;
+      }
+    }
+
+    const prevPos = playerPos.clone();
+
     if (isMoving) {
-      const dir = new THREE.Vector3().subVectors(targetPos, playerPos);
-      if (dir.length() > moveSpeed) {
-        playerPivot.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI;
-        playerPos.addScaledVector(dir.normalize(), moveSpeed);
+      const navTarget = getNavigationTarget(playerPos, targetPos);
+      const steerDir = getSteeringDir(playerPos, navTarget);
+      const finalDir = new THREE.Vector3().subVectors(targetPos, playerPos);
+      if (finalDir.length() > moveSpeed) {
+        playerPivot.rotation.y = Math.atan2(steerDir.x, steerDir.z) + Math.PI;
+        playerPos.addScaledVector(steerDir, moveSpeed);
         walkWeight = Math.min(1, walkWeight + 0.2);
         currentSpeedMS = (moveSpeed * 60).toFixed(1);
       } else { 
@@ -972,10 +2009,9 @@ function init() {
     
     if (inCombat && !isFeared) {
       if (isMoving) {
-        const dir = new THREE.Vector3().subVectors(targetPos, playerPos);
-        if (dir.length() > 0.01) {
-          playerPivot.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI;
-        }
+        const navTarget = getNavigationTarget(playerPos, targetPos);
+        const steerDir = getSteeringDir(playerPos, navTarget);
+        playerPivot.rotation.y = Math.atan2(steerDir.x, steerDir.z) + Math.PI;
       } else {
         const cp = new THREE.Vector3();
         cowPivot.getWorldPosition(cp);
@@ -987,7 +2023,30 @@ function init() {
       }
     }
     
-    resolveCollisions(playerPos, 0.4);
+    if (inWallCombat) {
+      playerPivot.rotation.y = playerPos.z < 5.0 ? Math.PI : 0;
+    }
+    
+    if (!isJumpingFence) {
+      resolveCollisions(playerPos, 0.4);
+    }
+
+    if (isMoving && !isJumpingFence && prevPos.distanceTo(playerPos) < 0.001) {
+      isMoving = false;
+      walkWeight = 0;
+      userWantsToMove = false;
+    }
+
+    // Update Melee Indicators collision
+    const distToCow = getDistToCow();
+    if (distToCow <= 3.0 && !isWallBetween(playerPos, cowPos)) {
+      if (pRingMat) pRingMat.color.setHex(0xff3333);
+      if (cRingMat) cRingMat.color.setHex(0xff3333);
+    } else {
+      if (pRingMat) pRingMat.color.setHex(0x33ff33);
+      if (cRingMat) cRingMat.color.setHex(0x33ff33);
+    }
+    
     playerPivot.position.set(playerPos.x, playerPos.y + yOffset + jumpHeight, playerPos.z);
 
     // Animation clocks
