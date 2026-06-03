@@ -93,6 +93,94 @@ canvas { display:block; touch-action:none; }
   0% { transform: translate(-50%, -50%) scale(0.6); opacity: 1; }
   100% { transform: translate(-50%, -50%) scale(1.4); opacity: 0; }
 }
+/* === MINIMAP === */
+#minimapContainer {
+  position: absolute;
+  top: 10px;
+  right: 220px;
+  width: 160px;
+  height: 160px;
+  z-index: 100;
+  pointer-events: auto;
+}
+#minimapBorder {
+  position: absolute;
+  top: 0; left: 0;
+  width: 160px; height: 160px;
+  border-radius: 50%;
+  border: 3px solid #5d4a36;
+  box-shadow: 0 0 8px rgba(0,0,0,0.8), inset 0 0 12px rgba(0,0,0,0.5);
+  overflow: hidden;
+  background: #1a2a0a;
+}
+#minimapCanvas {
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+#compassRose {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ff0;
+  font-size: 10px;
+  font-family: monospace;
+  font-weight: bold;
+  text-shadow: 1px 1px 2px #000;
+  z-index: 101;
+  pointer-events: none;
+}
+#minimapLabel {
+  position: absolute;
+  bottom: -16px;
+  width: 100%;
+  text-align: center;
+  color: #888;
+  font-size: 9px;
+  font-family: monospace;
+  pointer-events: none;
+}
+/* === SKILL XP HUD === */
+#skillXpPanel {
+  position: absolute;
+  top: 180px;
+  right: 220px;
+  background: rgba(0,0,0,0.75);
+  border: 1px solid #5d4a36;
+  border-radius: 5px;
+  padding: 6px 10px;
+  z-index: 100;
+  pointer-events: none;
+  font-family: monospace;
+  font-size: 10px;
+  min-width: 130px;
+}
+#skillXpPanel .skill-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 2px 0;
+}
+#skillXpPanel .skill-icon { font-size: 13px; }
+#skillXpPanel .skill-name { color: #ccc; flex: 1; margin: 0 6px; }
+#skillXpPanel .skill-xp { color: #ff0; font-weight: bold; }
+.xp-popup {
+  position: absolute;
+  color: #ff0;
+  font-family: monospace;
+  font-size: 14px;
+  font-weight: bold;
+  text-shadow: 1px 1px 2px #000;
+  pointer-events: none;
+  z-index: 10003;
+  animation: xpFloat 1.5s forwards ease-out;
+}
+@keyframes xpFloat {
+  0% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-40px); }
+}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -119,6 +207,23 @@ canvas { display:block; touch-action:none; }
 <div id="hoverTooltip"></div>
 <div id="topActionText"></div>
 <div id="contextMenu"></div>
+
+<!-- Minimap -->
+<div id="minimapContainer">
+  <div id="compassRose">N</div>
+  <div id="minimapBorder">
+    <canvas id="minimapCanvas" width="160" height="160"></canvas>
+  </div>
+  <div id="minimapLabel">World Map</div>
+</div>
+
+<!-- Skill XP Panel -->
+<div id="skillXpPanel">
+  <div class="skill-row"><span class="skill-icon">🪓</span><span class="skill-name">Woodcutting</span><span class="skill-xp" id="xpWoodcutting">0</span></div>
+  <div class="skill-row"><span class="skill-icon">⛏️</span><span class="skill-name">Mining</span><span class="skill-xp" id="xpMining">0</span></div>
+  <div class="skill-row"><span class="skill-icon">🎣</span><span class="skill-name">Fishing</span><span class="skill-xp" id="xpFishing">0</span></div>
+  <div class="skill-row"><span class="skill-icon">⚔️</span><span class="skill-name">Combat</span><span class="skill-xp" id="xpCombat">0</span></div>
+</div>
 
 <div id="controls">
   <!-- Tabs Header -->
@@ -162,6 +267,8 @@ canvas { display:block; touch-action:none; }
     <div class="section-title">Animations</div>
     <button id="btnPunch" class="btn">Punch</button>
     <button id="btnBlock" class="btn">Block</button>
+    <div class="section-title">Lighting</div>
+    <button id="btnLightingMode" class="btn">Lighting: SD</button>
     <div class="section-title">Debug</div>
     <button id="debugToggle" class="btn">Wireframe: OFF</button>
   </div>
@@ -197,6 +304,21 @@ canvas { display:block; touch-action:none; }
       <label style="font-size: 10px; color: #ff0; display: block; margin-bottom: 2px;">Fence Left-Click:</label>
       <select id="swapFenceSelect" class="btn" style="text-align-last: center; background: #222; color: #ff0; border: 1px solid #666; width: 100%; padding: 4px;">
         <option value="jump">Jump-over</option>
+        <option value="examine">Examine</option>
+      </select>
+    </div>
+    <div style="margin-bottom: 8px;">
+      <label style="font-size: 10px; color: #ff0; display: block; margin-bottom: 2px;">Rock Left-Click:</label>
+      <select id="swapRockSelect" class="btn" style="text-align-last: center; background: #222; color: #ff0; border: 1px solid #666; width: 100%; padding: 4px;">
+        <option value="mine">Mine</option>
+        <option value="prospect">Prospect</option>
+        <option value="examine">Examine</option>
+      </select>
+    </div>
+    <div style="margin-bottom: 8px;">
+      <label style="font-size: 10px; color: #ff0; display: block; margin-bottom: 2px;">Fishing Spot Left-Click:</label>
+      <select id="swapFishSelect" class="btn" style="text-align-last: center; background: #222; color: #ff0; border: 1px solid #666; width: 100%; padding: 4px;">
+        <option value="fish">Lure/Bait</option>
         <option value="examine">Examine</option>
       </select>
     </div>
@@ -265,6 +387,37 @@ let lastRightClickX = 0, lastRightClickY = 0;
 let cRingMat = null;
 let hoveredObject = null;
 let pathLine = null;
+
+// === NEW: Rock objects ===
+let rockObjects = [];
+let rockMeshes = [];
+let isTargetingRock = false;
+let targetedRockIndex = -1;
+let isMining = false;
+let mineActionTimer = 0;
+
+// === NEW: Fishing spot objects ===
+let fishingSpotObjects = [];
+let fishingSpotMeshes = [];
+let isTargetingFish = false;
+let targetedFishIndex = -1;
+let isFishing = false;
+let fishActionTimer = 0;
+
+// === NEW: Skill XP ===
+const skillXP = { woodcutting: 0, mining: 0, fishing: 0, combat: 0 };
+// addXP function is defined inside init() where camera is accessible
+
+// === NEW: Lighting Mode ===
+let lightingMode = 'sd'; // 'sd' or 'hd'
+let hdDirLight = null;
+let hdHemiLight = null;
+
+// === NEW: Minimap ===
+const minimapCanvas = null; // set in init
+const minimapCtx = null;
+const MINIMAP_RANGE = 40; // world units visible on minimap
+
 let tickCount = 0;
 let lastAttackTick = -999;
 let lastCowAttackTick = -999;
@@ -455,6 +608,46 @@ function init() {
   dirLight.position.set(10, 20, 10);
   scene.add(ambLight, dirLight);
 
+  // === HD LIGHTING (hidden initially) ===
+  hdHemiLight = new THREE.HemisphereLight(0x87ceeb, 0x3a5a1a, 0.0);
+  scene.add(hdHemiLight);
+  hdDirLight = new THREE.DirectionalLight(0xfff4e0, 0.0);
+  hdDirLight.position.set(15, 30, 10);
+  hdDirLight.castShadow = true;
+  hdDirLight.shadow.mapSize.width = 2048;
+  hdDirLight.shadow.mapSize.height = 2048;
+  hdDirLight.shadow.camera.near = 0.5;
+  hdDirLight.shadow.camera.far = 100;
+  hdDirLight.shadow.camera.left = -30;
+  hdDirLight.shadow.camera.right = 30;
+  hdDirLight.shadow.camera.top = 30;
+  hdDirLight.shadow.camera.bottom = -30;
+  hdDirLight.shadow.bias = -0.0005;
+  scene.add(hdDirLight);
+
+  // === addXP function (camera in scope) ===
+  function addXP(skill, amount) {
+    skillXP[skill] += amount;
+    const el = document.getElementById('xp' + skill.charAt(0).toUpperCase() + skill.slice(1));
+    if (el) el.innerText = skillXP[skill];
+    const popup = document.createElement('div');
+    popup.className = 'xp-popup';
+    popup.innerText = '+' + amount + ' XP';
+    const screenPos = playerPos.clone();
+    screenPos.y += 2.5;
+    const projected = screenPos.project(camera);
+    popup.style.left = ((projected.x*0.5+0.5)*window.innerWidth) + 'px';
+    popup.style.top = ((-projected.y*0.5+0.5)*window.innerHeight) + 'px';
+    document.body.appendChild(popup);
+    setTimeout(() => popup.remove(), 1500);
+  }
+
+  // === MINIMAP SETUP ===
+  const mmCanvas = document.getElementById('minimapCanvas');
+  const mmCtx = mmCanvas.getContext('2d');
+  const MM_SIZE = 160;
+  const MM_RANGE = MINIMAP_RANGE;
+
   // Ground with grass pattern
   const groundGeo = new THREE.PlaneGeometry(200, 200, 20, 20);
   groundGeo.rotateX(-Math.PI/2);
@@ -580,6 +773,74 @@ function init() {
   for (let wx = -8.0; wx <= -4.0; wx += 0.5) {
     obstacles.push({ x: wx, z: 5.0, radius: 0.3, type: 'wall' });
   }
+
+  // === ROCK OBJECTS (Mining) ===
+  const rockPositions = [
+    { x: 12, z: -8 }, { x: 15, z: -6 }, { x: 10, z: -10 },
+    { x: -12, z: -5 }, { x: -15, z: -8 }
+  ];
+  rockPositions.forEach((rp, idx) => {
+    const rockGroup = new THREE.Group();
+    rockGroup.position.set(rp.x, 0, rp.z);
+    // Main boulder
+    const boulder = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.6, 0),
+      new THREE.MeshLambertMaterial({ color: 0x7a7a6a })
+    );
+    boulder.position.set(0, 0.4, 0);
+    boulder.rotation.set(Math.random(), Math.random(), Math.random());
+    // Smaller accent rock
+    const accent = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.3, 0),
+      new THREE.MeshLambertMaterial({ color: 0x8a7a5a })
+    );
+    accent.position.set(0.4, 0.2, 0.2);
+    accent.rotation.set(Math.random(), Math.random(), Math.random());
+    rockGroup.add(boulder, accent);
+    scene.add(rockGroup);
+    boulder.userData = { type: 'rock', rockIndex: idx };
+    accent.userData = { type: 'rock', rockIndex: idx };
+    rockMeshes.push(boulder, accent);
+    rockObjects.push({
+      group: rockGroup,
+      position: new THREE.Vector3(rp.x, 0, rp.z),
+      isDepleted: false,
+      respawnTimer: 0
+    });
+    obstacles.push({ x: rp.x, z: rp.z, radius: 0.7, type: 'rock' });
+  });
+
+  // === FISHING SPOTS ===
+  const fishPositions = [
+    { x: 20, z: 10 }, { x: 22, z: 12 }, { x: -20, z: 8 }
+  ];
+  // Add small water patches for fishing spots
+  fishPositions.forEach((fp, idx) => {
+    // Water circle on ground
+    const waterGeo = new THREE.CircleGeometry(1.5, 16);
+    waterGeo.rotateX(-Math.PI / 2);
+    const waterMat = new THREE.MeshLambertMaterial({ color: 0x2266aa, transparent: true, opacity: 0.7 });
+    const water = new THREE.Mesh(waterGeo, waterMat);
+    water.position.set(fp.x, 0.02, fp.z);
+    scene.add(water);
+    // Fishing spot indicator (bobbing sphere)
+    const bobber = new THREE.Mesh(
+      new THREE.SphereGeometry(0.12, 8, 8),
+      new THREE.MeshLambertMaterial({ color: 0xff4400 })
+    );
+    bobber.position.set(fp.x, 0.15, fp.z);
+    scene.add(bobber);
+    bobber.userData = { type: 'fishspot', fishIndex: idx };
+    water.userData = { type: 'fishspot', fishIndex: idx };
+    fishingSpotMeshes.push(bobber, water);
+    fishingSpotObjects.push({
+      bobber: bobber,
+      water: water,
+      position: new THREE.Vector3(fp.x, 0, fp.z),
+      isDepleted: false,
+      respawnTimer: 0
+    });
+  });
 
   const playerPivot = new THREE.Group();
   scene.add(playerPivot);
@@ -990,6 +1251,123 @@ function init() {
     });
   };
 
+  // === LIGHTING MODE TOGGLE ===
+  document.getElementById('btnLightingMode').onclick = e => {
+    if (lightingMode === 'sd') {
+      lightingMode = 'hd';
+      e.target.innerText = 'Lighting: HD';
+      e.target.classList.add('active');
+      // Transition to HD
+      ambLight.intensity = 0.35;
+      dirLight.intensity = 0.3;
+      hdHemiLight.intensity = 0.5;
+      hdDirLight.intensity = 0.9;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      scene.fog = new THREE.FogExp2(0x5a8a3a, 0.015);
+      ground.castShadow = false;
+      ground.receiveShadow = true;
+      ground.material = new THREE.MeshPhongMaterial({ color: 0x4a7a26 });
+      // Upgrade env objects to Phong
+      treeObjects.forEach(t => {
+        t.group.traverse(c => {
+          if (c.isMesh) {
+            const col = c.material.color.getHex();
+            c.material = new THREE.MeshPhongMaterial({ color: col });
+            c.castShadow = true;
+            c.receiveShadow = true;
+          }
+        });
+      });
+      rockObjects.forEach(r => {
+        r.group.traverse(c => {
+          if (c.isMesh) {
+            const col = c.material.color.getHex();
+            c.material = new THREE.MeshPhongMaterial({ color: col, shininess: 40 });
+            c.castShadow = true;
+            c.receiveShadow = true;
+          }
+        });
+      });
+      fenceMeshes.forEach(f => {
+        if (f.material.visible !== false) {
+          const col = f.material.color ? f.material.color.getHex() : 0x6a4a2a;
+          f.material = new THREE.MeshPhongMaterial({ color: col });
+          f.castShadow = true;
+        }
+      });
+      if (wallSegment) {
+        const wc = wallSegment.material.color.getHex();
+        wallSegment.material = new THREE.MeshPhongMaterial({ color: wc });
+      }
+    } else {
+      lightingMode = 'sd';
+      e.target.innerText = 'Lighting: SD';
+      e.target.classList.remove('active');
+      // Revert to SD
+      ambLight.intensity = 0.7;
+      dirLight.intensity = 0.8;
+      hdHemiLight.intensity = 0.0;
+      hdDirLight.intensity = 0.0;
+      renderer.shadowMap.enabled = true;
+      scene.fog = new THREE.Fog(0x5a8a3a, 40, 100);
+      ground.castShadow = false;
+      ground.receiveShadow = false;
+      ground.material = new THREE.MeshLambertMaterial({ color: 0x4a7a26 });
+      // Downgrade env objects to Lambert
+      treeObjects.forEach(t => {
+        t.group.traverse(c => {
+          if (c.isMesh) {
+            const col = c.material.color.getHex();
+            c.material = new THREE.MeshLambertMaterial({ color: col });
+            c.castShadow = false;
+            c.receiveShadow = false;
+          }
+        });
+      });
+      rockObjects.forEach(r => {
+        r.group.traverse(c => {
+          if (c.isMesh) {
+            const col = c.material.color.getHex();
+            c.material = new THREE.MeshLambertMaterial({ color: col });
+            c.castShadow = false;
+            c.receiveShadow = false;
+          }
+        });
+      });
+      fenceMeshes.forEach(f => {
+        if (f.material.visible !== false) {
+          const col = f.material.color ? f.material.color.getHex() : 0x6a4a2a;
+          f.material = new THREE.MeshLambertMaterial({ color: col });
+          f.castShadow = false;
+        }
+      });
+      if (wallSegment) {
+        const wc = wallSegment.material.color.getHex();
+        wallSegment.material = new THREE.MeshLambertMaterial({ color: wc });
+      }
+    }
+  };
+
+  // === MINIMAP CLICK-TO-MOVE ===
+  mmCanvas.addEventListener('click', e => {
+    const rect = mmCanvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    // Convert minimap pixel to world coordinates (minimap is player-centered)
+    const worldX = playerPos.x + ((mx - MM_SIZE/2) / MM_SIZE) * MM_RANGE * 2;
+    const worldZ = playerPos.z + ((my - MM_SIZE/2) / MM_SIZE) * MM_RANGE * 2;
+    targetPos.set(worldX, 0, worldZ);
+    isMoving = true;
+    userWantsToMove = true;
+    isTargetingCow = false;
+    isTargetingTree = false;
+    isTargetingFence = false;
+    isTargetingRock = false;
+    isTargetingFish = false;
+    isPunchingWall = false;
+  });
+
   // Tab Switching Logic
   const btnTabVisuals = document.getElementById('btnTabVisuals');
   const btnTabRuneLite = document.getElementById('btnTabRuneLite');
@@ -1106,6 +1484,8 @@ function init() {
         isTargetingCow = false;
         isTargetingTree = false;
         isTargetingFence = false;
+        isTargetingRock = false;
+        isTargetingFish = false;
         isPunchingWall = false;
         isRunning = false;
         const btnRun = document.getElementById('btnRun');
@@ -1120,6 +1500,8 @@ function init() {
         isTargetingCow = false;
         isTargetingTree = false;
         isTargetingFence = false;
+        isTargetingRock = false;
+        isTargetingFish = false;
         isPunchingWall = false;
         isRunning = true;
         const btnRun = document.getElementById('btnRun');
@@ -1132,6 +1514,42 @@ function init() {
         userWantsToMove = true;
       } else if (actionType === 'examine') {
         showOverheadChat(true, "Examine: Just normal ground.", 3000);
+      }
+    } else if (targetType === 'rock') {
+      if (actionType === 'mine') {
+        if (rockObjects[targetIndex] && rockObjects[targetIndex].isDepleted) return;
+        isTargetingRock = true;
+        targetedRockIndex = targetIndex;
+        isTargetingCow = false;
+        isTargetingTree = false;
+        isTargetingFence = false;
+        isTargetingFish = false;
+        isPunchingWall = false;
+        userWantsToMove = false;
+        stopCombat();
+        showOverheadChat(true, "Mining Rock...", 1000);
+      } else if (actionType === 'prospect') {
+        const ores = ['Tin', 'Copper', 'Iron', 'Coal'];
+        const ore = ores[Math.floor(Math.random() * ores.length)];
+        showOverheadChat(true, `Prospect: This rock contains ${ore} ore.`, 3000);
+      } else if (actionType === 'examine') {
+        showOverheadChat(true, "Examine: A large rock.", 3000);
+      }
+    } else if (targetType === 'fishspot') {
+      if (actionType === 'fish') {
+        if (fishingSpotObjects[targetIndex] && fishingSpotObjects[targetIndex].isDepleted) return;
+        isTargetingFish = true;
+        targetedFishIndex = targetIndex;
+        isTargetingCow = false;
+        isTargetingTree = false;
+        isTargetingFence = false;
+        isTargetingRock = false;
+        isPunchingWall = false;
+        userWantsToMove = false;
+        stopCombat();
+        showOverheadChat(true, "Fishing...", 1000);
+      } else if (actionType === 'examine') {
+        showOverheadChat(true, "Examine: A shimmering fishing spot.", 3000);
       }
     }
   }
@@ -1179,6 +1597,10 @@ function init() {
         targetMesh = fenceMeshes.find(m => m.userData.x === obj.index);
       } else if (obj.type === 'wall') {
         targetMesh = wallSegment;
+      } else if (obj.type === 'rock') {
+        if (rockObjects[obj.index]) targetMesh = rockObjects[obj.index].group;
+      } else if (obj.type === 'fishspot') {
+        if (fishingSpotObjects[obj.index]) targetMesh = fishingSpotObjects[obj.index].bobber;
       }
 
       if (targetMesh) {
@@ -1231,7 +1653,29 @@ function init() {
       return { type: 'wall', point: wallIntersects[0].point };
     }
     
-    // 4. Raycast against Ground
+    // 4. Raycast against Rocks
+    const activeRockMeshes = rockMeshes.filter(m => {
+      const idx = m.userData.rockIndex;
+      return idx !== undefined && !rockObjects[idx].isDepleted;
+    });
+    const rockIntersects = rc.intersectObjects(activeRockMeshes, true);
+    if (rockIntersects.length > 0) {
+      const rockIdx = rockIntersects[0].object.userData.rockIndex;
+      return { type: 'rock', index: rockIdx, point: rockIntersects[0].point };
+    }
+
+    // 5. Raycast against Fishing Spots
+    const activeFishMeshes = fishingSpotMeshes.filter(m => {
+      const idx = m.userData.fishIndex;
+      return idx !== undefined && !fishingSpotObjects[idx].isDepleted;
+    });
+    const fishIntersects = rc.intersectObjects(activeFishMeshes, true);
+    if (fishIntersects.length > 0) {
+      const fishIdx = fishIntersects[0].object.userData.fishIndex;
+      return { type: 'fishspot', index: fishIdx, point: fishIntersects[0].point };
+    }
+
+    // 6. Raycast against Ground
     const groundIntersects = rc.intersectObjects([ground], true);
     if (groundIntersects.length > 0) {
       return { type: 'ground', point: groundIntersects[0].point };
@@ -1250,7 +1694,7 @@ function init() {
       return;
     }
 
-    if (e.target.closest('#controls,#combatPanel,#hud')) return;
+    if (e.target.closest('#controls,#combatPanel,#hud,#minimapContainer,#skillXpPanel')) return;
 
     if (e.button === 0) {
       // Left click triggers default action
@@ -1266,6 +1710,10 @@ function init() {
           action = document.getElementById('swapFenceSelect').value;
         } else if (obj.type === 'wall') {
           action = wallHP > 0 ? 'punch' : 'jump';
+        } else if (obj.type === 'rock') {
+          action = document.getElementById('swapRockSelect').value;
+        } else if (obj.type === 'fishspot') {
+          action = document.getElementById('swapFishSelect').value;
         } else if (obj.type === 'ground') {
           action = document.getElementById('swapGroundSelect').value;
         }
@@ -1326,6 +1774,15 @@ function init() {
         } else {
           text = '<span style="color:#00ff00;">Jump-over</span> Rubble';
         }
+      } else if (hoveredObject.type === 'rock') {
+        const val = document.getElementById('swapRockSelect').value;
+        if (val === 'mine') text = '<span style="color:#00ff00;">Mine</span> Rock';
+        else if (val === 'prospect') text = '<span style="color:#ffaa00;">Prospect</span> Rock';
+        else text = '<span style="color:#ffaa00;">Examine</span> Rock';
+      } else if (hoveredObject.type === 'fishspot') {
+        const val = document.getElementById('swapFishSelect').value;
+        if (val === 'fish') text = '<span style="color:#00ffff;">Lure/Bait</span> Fishing spot';
+        else text = '<span style="color:#ffaa00;">Examine</span> Fishing spot';
       } else if (hoveredObject.type === 'ground') {
         const val = document.getElementById('swapGroundSelect').value;
         if (val === 'walk') text = '<span style="color:#ffffff;">Walk here</span>';
@@ -1402,6 +1859,21 @@ function init() {
           { key: 'examine', text: '<span style="color:#ffaa00;">Examine</span> Rubble' }
         ];
       }
+    } else if (obj.type === 'rock') {
+      options = [
+        { key: 'mine', text: '<span style="color:#00ff00;">Mine</span> Rock' },
+        { key: 'prospect', text: '<span style="color:#ffaa00;">Prospect</span> Rock' },
+        { key: 'examine', text: '<span style="color:#ffaa00;">Examine</span> Rock' }
+      ];
+      const defaultVal = document.getElementById('swapRockSelect').value;
+      options.sort((a, b) => (a.key === defaultVal ? -1 : b.key === defaultVal ? 1 : 0));
+    } else if (obj.type === 'fishspot') {
+      options = [
+        { key: 'fish', text: '<span style="color:#00ffff;">Lure/Bait</span> Fishing spot' },
+        { key: 'examine', text: '<span style="color:#ffaa00;">Examine</span> Fishing spot' }
+      ];
+      const defaultVal = document.getElementById('swapFishSelect').value;
+      options.sort((a, b) => (a.key === defaultVal ? -1 : b.key === defaultVal ? 1 : 0));
     } else if (obj.type === 'ground') {
       options = [
         { key: 'walk', text: '<span style="color:#ffffff;">Walk here</span> Ground' },
@@ -1889,6 +2361,7 @@ function init() {
         isChopping = false;
         animState = 'idle';
         showOverheadChat(true, "You get some logs.", 2000);
+        addXP('woodcutting', 25);
         const tree = treeObjects[targetedTreeIndex];
         tree.isCutDown = true;
         tree.group.visible = false;
@@ -1906,7 +2379,120 @@ function init() {
         }
       }
     }
-    
+
+    // === ROCK MINING ACTION ===
+    if (isTargetingRock && targetedRockIndex !== -1) {
+      const rock = rockObjects[targetedRockIndex];
+      const dist = playerPos.distanceTo(rock.position);
+      if (dist <= 2.5) {
+        isMoving = false;
+        isTargetingRock = false;
+        const dir = new THREE.Vector3().subVectors(rock.position, playerPos);
+        dir.y = 0;
+        if (dir.length() > 0.01) playerPivot.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI;
+        isMining = true;
+        mineActionTimer = 3000;
+        animState = 'punch';
+        animTimerMs = 0;
+        showOverheadChat(true, "You swing your pickaxe...", 2000);
+      } else {
+        targetPos.copy(rock.position);
+        isMoving = true;
+        userWantsToMove = false;
+      }
+    }
+    if (isMining) {
+      mineActionTimer -= dt;
+      if (animState === 'idle') { animState = 'punch'; animTimerMs = 0; }
+      if (userWantsToMove) {
+        isMining = false;
+        animState = 'idle';
+      } else if (mineActionTimer <= 0) {
+        isMining = false;
+        animState = 'idle';
+        const ores = ['tin ore', 'copper ore', 'iron ore'];
+        const ore = ores[Math.floor(Math.random() * ores.length)];
+        showOverheadChat(true, `You mine some ${ore}.`, 2000);
+        addXP('mining', 35);
+        const rock = rockObjects[targetedRockIndex];
+        rock.isDepleted = true;
+        rock.group.traverse(c => { if (c.isMesh) c.material.color.setHex(0x444444); });
+        rock.respawnTimer = 15000;
+        targetedRockIndex = -1;
+      }
+    }
+
+    // === FISHING ACTION ===
+    if (isTargetingFish && targetedFishIndex !== -1) {
+      const spot = fishingSpotObjects[targetedFishIndex];
+      const dist = playerPos.distanceTo(spot.position);
+      if (dist <= 2.5) {
+        isMoving = false;
+        isTargetingFish = false;
+        const dir = new THREE.Vector3().subVectors(spot.position, playerPos);
+        dir.y = 0;
+        if (dir.length() > 0.01) playerPivot.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI;
+        isFishing = true;
+        fishActionTimer = 4000;
+        animState = 'idle';
+        showOverheadChat(true, "You cast your line...", 2000);
+      } else {
+        targetPos.copy(spot.position);
+        isMoving = true;
+        userWantsToMove = false;
+      }
+    }
+    if (isFishing) {
+      fishActionTimer -= dt;
+      if (userWantsToMove) {
+        isFishing = false;
+        animState = 'idle';
+      } else if (fishActionTimer <= 0) {
+        isFishing = false;
+        animState = 'idle';
+        const fish = ['raw shrimps', 'raw trout', 'raw salmon', 'raw lobster'];
+        const caught = fish[Math.floor(Math.random() * fish.length)];
+        showOverheadChat(true, `You catch some ${caught}.`, 2000);
+        addXP('fishing', 40);
+        const spot = fishingSpotObjects[targetedFishIndex];
+        spot.isDepleted = true;
+        spot.bobber.visible = false;
+        spot.water.material.opacity = 0.3;
+        spot.respawnTimer = 12000;
+        targetedFishIndex = -1;
+      }
+    }
+
+    // Rock respawn
+    for (let rock of rockObjects) {
+      if (rock.isDepleted) {
+        rock.respawnTimer -= dt;
+        if (rock.respawnTimer <= 0) {
+          rock.isDepleted = false;
+          rock.group.traverse(c => {
+            if (c.isMesh) c.material.color.setHex(c === rock.group.children[0] ? 0x7a7a6a : 0x8a7a5a);
+          });
+        }
+      }
+    }
+    // Fishing spot respawn
+    for (let spot of fishingSpotObjects) {
+      if (spot.isDepleted) {
+        spot.respawnTimer -= dt;
+        if (spot.respawnTimer <= 0) {
+          spot.isDepleted = false;
+          spot.bobber.visible = true;
+          spot.water.material.opacity = 0.7;
+        }
+      }
+    }
+    // Fishing bobber animation
+    fishingSpotObjects.forEach(spot => {
+      if (!spot.isDepleted) {
+        spot.bobber.position.y = 0.15 + Math.sin(animTimeMs * 0.003) * 0.06;
+      }
+    });
+
     if (isPunchingWall) {
       const wallTargetPt = new THREE.Vector3(Math.max(-8, Math.min(-4, playerPos.x)), 0, playerPos.z < 5.0 ? 4.3 : 5.7);
       const dist = playerPos.distanceTo(wallTargetPt);
