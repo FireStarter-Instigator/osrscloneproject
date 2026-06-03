@@ -25,3 +25,7 @@
 - [ ] **Navigation Refinement:** Find the "perfect point" between WoW-style free movement and OSRS point-and-click simplicity.
 - [ ] **Exploration Mode:** Implement a larger world-tiler or map loading system for a playable environment.
 - [ ] **RL Applications:** Prepare the engine for reinforcement learning agents (standardized state/action space).
+- [ ] **OSRS Multi-Level Height System:**
+    - Practice leveling using separate coordinate height planes (e.g. plane 0 for Ground, plane 1 for Second Floor).
+    - Implement clickable stairs actions ("Climb-up", "Climb-down") that play climbing animations and teleport/transition the player between planes.
+    - Implement dynamic roof-hiding (making upper floor decks/ceilings and railings disappear when the player enters the ground floor of a building, so inside movements are visible from above).
