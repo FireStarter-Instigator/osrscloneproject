@@ -902,89 +902,89 @@ function init() {
   }
 
   // 1. First-floor walls (height 3.0, Y-center 1.5)
-  createCastlePart(new THREE.BoxGeometry(0.4, 3.0, 10.4), 'west_wall_1').position.set(-22, 1.5, -10);
-  createCastlePart(new THREE.BoxGeometry(10.0, 3.0, 0.4), 'north_wall_1').position.set(-17, 1.5, -5);
-  createCastlePart(new THREE.BoxGeometry(10.0, 3.0, 0.4), 'south_wall_1').position.set(-17, 1.5, -15);
-  createCastlePart(new THREE.BoxGeometry(0.4, 3.0, 4.0), 'east_wall_1_south').position.set(-12, 1.5, -13);
-  createCastlePart(new THREE.BoxGeometry(0.4, 3.0, 4.0), 'east_wall_1_north').position.set(-12, 1.5, -7);
-  createCastlePart(new THREE.BoxGeometry(0.4, 1.0, 2.0), 'east_wall_1_arch').position.set(-12, 2.5, -10);
+  createCastlePart(new THREE.BoxGeometry(0.4, 3.0, 20.4), 'west_wall_1').position.set(-32, 1.5, -15);
+  createCastlePart(new THREE.BoxGeometry(20.0, 3.0, 0.4), 'north_wall_1').position.set(-22, 1.5, -5);
+  createCastlePart(new THREE.BoxGeometry(20.0, 3.0, 0.4), 'south_wall_1').position.set(-22, 1.5, -25);
+  createCastlePart(new THREE.BoxGeometry(0.4, 3.0, 9.0), 'east_wall_1_south').position.set(-12, 1.5, -20.5);
+  createCastlePart(new THREE.BoxGeometry(0.4, 3.0, 9.0), 'east_wall_1_north').position.set(-12, 1.5, -9.5);
+  createCastlePart(new THREE.BoxGeometry(0.4, 1.0, 2.0), 'east_wall_1_arch').position.set(-12, 2.5, -15);
 
   // 2. Second-floor walls/railings (height 1.0, Y-center 3.5)
-  createCastlePart(new THREE.BoxGeometry(0.2, 1.0, 10.4), 'west_rail_2').position.set(-22, 3.5, -10);
-  createCastlePart(new THREE.BoxGeometry(10.0, 1.0, 0.2), 'north_rail_2').position.set(-17, 3.5, -5);
-  createCastlePart(new THREE.BoxGeometry(10.0, 1.0, 0.2), 'south_rail_2').position.set(-17, 3.5, -15);
-  createCastlePart(new THREE.BoxGeometry(0.2, 1.0, 3.0), 'east_rail_2_south').position.set(-12, 3.5, -13.5);
-  createCastlePart(new THREE.BoxGeometry(0.2, 1.0, 3.0), 'east_rail_2_north').position.set(-12, 3.5, -6.5);
+  createCastlePart(new THREE.BoxGeometry(0.2, 1.0, 20.4), 'west_rail_2').position.set(-32, 3.5, -15);
+  createCastlePart(new THREE.BoxGeometry(20.0, 1.0, 0.2), 'north_rail_2').position.set(-22, 3.5, -5);
+  createCastlePart(new THREE.BoxGeometry(20.0, 1.0, 0.2), 'south_rail_2').position.set(-22, 3.5, -25);
+  createCastlePart(new THREE.BoxGeometry(0.2, 1.0, 6.5), 'east_rail_2_south').position.set(-12, 3.5, -21.75);
+  createCastlePart(new THREE.BoxGeometry(0.2, 1.0, 6.5), 'east_rail_2_north').position.set(-12, 3.5, -8.25);
 
   // 3. Second floor floor decks (Y = 3.0)
-  createCastlePart(new THREE.BoxGeometry(7.5, 0.1, 10.0), 'east_deck_2').position.set(-15.75, 3.0, -10);
-  createCastlePart(new THREE.BoxGeometry(2.5, 0.1, 1.0), 'west_deck_north_2').position.set(-20.75, 3.0, -5.5);
-  createCastlePart(new THREE.BoxGeometry(2.5, 0.1, 1.0), 'west_deck_south_2').position.set(-20.75, 3.0, -14.5);
+  createCastlePart(new THREE.BoxGeometry(16.0, 0.1, 20.0), 'east_deck_2').position.set(-20.0, 3.0, -15);
+  createCastlePart(new THREE.BoxGeometry(4.0, 0.1, 3.0), 'west_deck_north_2').position.set(-30.0, 3.0, -6.5);
+  createCastlePart(new THREE.BoxGeometry(4.0, 0.1, 1.0), 'west_deck_south_2').position.set(-30.0, 3.0, -24.5);
 
-  // 4. Stair steps (12 steps)
-  for (let i = 0; i < 12; i++) {
-    const stepZ = -14.0 + (i + 0.5) * (8.0 / 12.0);
-    const stepY = (i + 0.5) * (3.0 / 12.0) - (0.25 / 2.0);
-    const stepMesh = createCastlePart(new THREE.BoxGeometry(2.2, 0.25, 8.0 / 12.0), 'stair_step_' + i);
-    stepMesh.position.set(-20.8, stepY, stepZ);
+  // 4. Stair steps (20 steps, Z from -24 to -8, Y from 0 to 3)
+  for (let i = 0; i < 20; i++) {
+    const stepZ = -24.0 + (i + 0.5) * (16.0 / 20.0);
+    const stepY = (i + 0.5) * (3.0 / 20.0) - (0.2 / 2.0);
+    const stepMesh = createCastlePart(new THREE.BoxGeometry(3.6, 0.2, 16.0 / 20.0), 'stair_step_' + i);
+    stepMesh.position.set(-30.0, stepY, stepZ);
   }
 
   // 5. Door pillars with fire torches
   const pillarGeo = new THREE.CylinderGeometry(0.25, 0.25, 2.2, 8);
   const leftPillar = createCastlePart(pillarGeo, 'left_pillar');
-  leftPillar.position.set(-11.7, 1.1, -11.1);
+  leftPillar.position.set(-11.7, 1.1, -16.1);
   const rightPillar = createCastlePart(pillarGeo, 'right_pillar');
-  rightPillar.position.set(-11.7, 1.1, -8.9);
+  rightPillar.position.set(-11.7, 1.1, -13.9);
 
   const torchMat = new THREE.MeshBasicMaterial({ color: 0xff5500 });
   leftTorch = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), torchMat);
-  leftTorch.position.set(-11.7, 2.3, -11.1);
+  leftTorch.position.set(-11.7, 2.3, -16.1);
   scene.add(leftTorch);
   rightTorch = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), torchMat);
-  rightTorch.position.set(-11.7, 2.3, -8.9);
+  rightTorch.position.set(-11.7, 2.3, -13.9);
   scene.add(rightTorch);
 
   torchLight1 = new THREE.PointLight(0xff5500, 0.0, 8);
-  torchLight1.position.set(-11.7, 2.5, -11.1);
+  torchLight1.position.set(-11.7, 2.5, -16.1);
   scene.add(torchLight1);
   torchLight2 = new THREE.PointLight(0xff5500, 0.0, 8);
-  torchLight2.position.set(-11.7, 2.5, -8.9);
+  torchLight2.position.set(-11.7, 2.5, -13.9);
   scene.add(torchLight2);
 
   // 6. Register Castle Wall and Railing Obstacles for Collisions
   // West wall
-  for (let z = -15; z <= -5; z += 0.5) {
-    obstacles.push({ x: -22, z: z, radius: 0.3, type: 'castle_wall' });
+  for (let z = -25; z <= -5; z += 0.5) {
+    obstacles.push({ x: -32, z: z, radius: 0.3, type: 'castle_wall' });
   }
   // North wall
-  for (let x = -22; x <= -12; x += 0.5) {
+  for (let x = -32; x <= -12; x += 0.5) {
     obstacles.push({ x: x, z: -5, radius: 0.3, type: 'castle_wall' });
   }
   // South wall
-  for (let x = -22; x <= -12; x += 0.5) {
-    obstacles.push({ x: x, z: -15, radius: 0.3, type: 'castle_wall' });
+  for (let x = -32; x <= -12; x += 0.5) {
+    obstacles.push({ x: x, z: -25, radius: 0.3, type: 'castle_wall' });
   }
-  // East wall (doorway between z = -11 and z = -9)
-  for (let z = -15; z <= -5; z += 0.5) {
-    if (z >= -11 && z <= -9) continue;
+  // East wall (doorway between z = -16 and z = -14)
+  for (let z = -25; z <= -5; z += 0.5) {
+    if (z >= -16 && z <= -14) continue;
     obstacles.push({ x: -12, z: z, radius: 0.3, type: 'castle_wall' });
   }
 
   // West railing
-  for (let z = -15; z <= -5; z += 0.5) {
-    obstacles.push({ x: -22, z: z, radius: 0.2, type: 'castle_railing' });
+  for (let z = -25; z <= -5; z += 0.5) {
+    obstacles.push({ x: -32, z: z, radius: 0.2, type: 'castle_railing' });
   }
   // North railing
-  for (let x = -22; x <= -12; x += 0.5) {
+  for (let x = -32; x <= -12; x += 0.5) {
     obstacles.push({ x: x, z: -5, radius: 0.2, type: 'castle_railing' });
   }
   // South railing
-  for (let x = -22; x <= -12; x += 0.5) {
-    obstacles.push({ x: x, z: -15, radius: 0.2, type: 'castle_railing' });
+  for (let x = -32; x <= -12; x += 0.5) {
+    obstacles.push({ x: x, z: -25, radius: 0.2, type: 'castle_railing' });
   }
-  // East railing (middle is open for overlook: from z = -12 to -8)
-  for (let z = -15; z <= -5; z += 0.5) {
-    if (z > -12 && z < -8) continue;
+  // East railing (middle is open for overlook: from z = -18.5 to -11.5)
+  for (let z = -25; z <= -5; z += 0.5) {
+    if (z > -18.5 && z < -11.5) continue;
     obstacles.push({ x: -12, z: z, radius: 0.2, type: 'castle_railing' });
   }
 
@@ -1655,12 +1655,12 @@ function init() {
     drawSegment(-4, 5, 4, 5, '#5d4a36', 2.5); // Brown fence line
     
     // Castle walls & stairs
-    drawSegment(-22, -15, -22, -5, '#777777', 3); // West wall
-    drawSegment(-22, -5, -12, -5, '#777777', 3);  // North wall
-    drawSegment(-22, -15, -12, -15, '#777777', 3); // South wall
-    drawSegment(-12, -15, -12, -11, '#777777', 3); // East wall (South)
-    drawSegment(-12, -9, -12, -5, '#777777', 3);   // East wall (North)
-    drawSegment(-20.8, -14, -20.8, -6, 'rgba(139, 90, 43, 0.4)', 4); // Stairs (brown bar)
+    drawSegment(-32, -25, -32, -5, '#777777', 3); // West wall
+    drawSegment(-32, -5, -12, -5, '#777777', 3);  // North wall
+    drawSegment(-32, -25, -12, -25, '#777777', 3); // South wall
+    drawSegment(-12, -25, -12, -16, '#777777', 3); // East wall (South)
+    drawSegment(-12, -14, -12, -5, '#777777', 3);   // East wall (North)
+    drawSegment(-30, -24, -30, -8, 'rgba(139, 90, 43, 0.4)', 6); // Stairs (brown bar)
     
     // 3. Draw trees (green dots)
     treeObjects.forEach(t => {
@@ -2354,13 +2354,20 @@ function init() {
   }
 
   function getPathPoints(fromPos, finalTarget) {
+    const targetCopy = finalTarget.clone();
+    resolveTargetY(fromPos, targetCopy);
     const points = [fromPos.clone()];
     let current = fromPos.clone();
     let limit = 0;
-    while (limit < 5) {
-      const next = getNavigationTarget(current, finalTarget);
-      if (next.distanceTo(finalTarget) < 0.05) {
-        points.push(finalTarget.clone());
+    while (limit < 8) {
+      const waypoint = getNextNavigationWaypoint(current, targetCopy);
+      const next = getNavigationTarget(current, waypoint);
+      if (next.distanceTo(targetCopy) < 0.2) {
+        points.push(targetCopy.clone());
+        break;
+      }
+      if (next.distanceTo(current) < 0.05) {
+        points.push(targetCopy.clone());
         break;
       }
       points.push(next.clone());
@@ -2376,7 +2383,7 @@ function init() {
       const pts = getPathPoints(playerPos, targetPos);
       const arr = [];
       for (let p of pts) {
-        arr.push(p.x, 0.08, p.z);
+        arr.push(p.x, p.y + 0.08, p.z);
       }
       pathLine.geometry.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
       pathLine.geometry.attributes.position.needsUpdate = true;
@@ -2404,20 +2411,83 @@ function init() {
     }
   }
 
+  const STAIRS_BOTTOM = new THREE.Vector3(-30.0, 0.0, -23.0);
+  const STAIRS_TOP = new THREE.Vector3(-30.0, 3.0, -7.0);
+
+  function getNavigationZone(x, z, y) {
+    if (x >= -32.0 && x <= -28.0 && z >= -24.0 && z <= -8.0) {
+      return 1; // Stairs
+    }
+    if (x >= -32.5 && x <= -11.5 && z >= -25.5 && z <= -4.5 && y >= 1.5) {
+      return 2; // Second Floor
+    }
+    return 0; // Ground Floor
+  }
+
+  function resolveTargetY(fromPos, toTarget) {
+    if (toTarget.x >= -32.5 && toTarget.x <= -11.5 && toTarget.z >= -25.5 && toTarget.z <= -4.5) {
+      if (fromPos.y >= 1.5 || toTarget.y >= 1.5) {
+        toTarget.y = 3.0;
+      } else {
+        toTarget.y = 0.0;
+      }
+    } else {
+      toTarget.y = 0.0;
+    }
+    if (toTarget.x >= -32.0 && toTarget.x <= -28.0 && toTarget.z >= -24.0 && toTarget.z <= -8.0) {
+      toTarget.y = ((toTarget.z - (-24.0)) / 16.0) * 3.0;
+    }
+  }
+
+  function getNextNavigationWaypoint(fromPos, finalTarget) {
+    const targetCopy = finalTarget.clone();
+    resolveTargetY(fromPos, targetCopy);
+    const startZone = getNavigationZone(fromPos.x, fromPos.z, fromPos.y);
+    const targetZone = getNavigationZone(targetCopy.x, targetCopy.z, targetCopy.y);
+
+    if (startZone === 0 && targetZone === 2) {
+      const distToBottom = new THREE.Vector3(fromPos.x, 0, fromPos.z).distanceTo(new THREE.Vector3(STAIRS_BOTTOM.x, 0, STAIRS_BOTTOM.z));
+      if (distToBottom < 0.6) return STAIRS_TOP;
+      return STAIRS_BOTTOM;
+    }
+    if (startZone === 2 && targetZone === 0) {
+      const distToTop = new THREE.Vector3(fromPos.x, 0, fromPos.z).distanceTo(new THREE.Vector3(STAIRS_TOP.x, 0, STAIRS_TOP.z));
+      if (distToTop < 0.6) return STAIRS_BOTTOM;
+      return STAIRS_TOP;
+    }
+    if (startZone === 1) {
+      if (targetZone === 0) return STAIRS_BOTTOM;
+      if (targetZone === 2) return STAIRS_TOP;
+    }
+    if (targetZone === 1) {
+      if (startZone === 0) {
+        const distToBottom = new THREE.Vector3(fromPos.x, 0, fromPos.z).distanceTo(new THREE.Vector3(STAIRS_BOTTOM.x, 0, STAIRS_BOTTOM.z));
+        if (distToBottom < 0.6) return targetCopy;
+        return STAIRS_BOTTOM;
+      }
+      if (startZone === 2) {
+        const distToTop = new THREE.Vector3(fromPos.x, 0, fromPos.z).distanceTo(new THREE.Vector3(STAIRS_TOP.x, 0, STAIRS_TOP.z));
+        if (distToTop < 0.6) return targetCopy;
+        return STAIRS_TOP;
+      }
+    }
+    return targetCopy;
+  }
+
   function getFloorHeight(x, z, currentY) {
-    // Castle bounds: x in [-22.5, -11.5], z in [-15.5, -4.5]
-    if (x >= -22.5 && x <= -11.5 && z >= -15.5 && z <= -4.5) {
-      // Stairs bounds: x in [-22, -19.5], z in [-14, -6]
-      if (x >= -22 && x <= -19.5 && z >= -14 && z <= -6) {
-        return ((z - (-14)) / 8) * 3.0;
+    // Castle bounds: x in [-32.5, -11.5], z in [-25.5, -4.5]
+    if (x >= -32.5 && x <= -11.5 && z >= -25.5 && z <= -4.5) {
+      // Stairs bounds: x in [-32.0, -28.0], z in [-24.0, -8.0]
+      if (x >= -32.0 && x <= -28.0 && z >= -24.0 && z <= -8.0) {
+        return ((z - (-24.0)) / 16.0) * 3.0;
       }
       
       // If player is already on the second floor (Y > 1.5) or near the top of the stairs,
       // they stay on the second floor.
-      if (currentY > 1.5 || z > -6) {
-        // If they walk into the stairs opening (z < -6 and x < -19.5), they are on the stairs
-        if (z >= -14 && z < -6 && x >= -22 && x <= -19.5) {
-          return ((z - (-14)) / 8) * 3.0;
+      if (currentY > 1.5 || z > -8.0) {
+        // If they walk into the stairs opening (z < -8.0 and x < -28.0), they are on the stairs
+        if (z >= -24.0 && z < -8.0 && x >= -32.0 && x <= -28.0) {
+          return ((z - (-24.0)) / 16.0) * 3.0;
         }
         return 3.0;
       }
@@ -2521,8 +2591,13 @@ function init() {
     } else if (cowState === 'chase') {
       const dist = cowPos.distanceTo(playerPos);
       const isBlocked = isWallBetween(cowPos, playerPos);
-      if (dist > 1.8 || isBlocked) {
-        const navTarget = getNavigationTarget(cowPos, playerPos);
+      const startZone = getNavigationZone(cowPos.x, cowPos.z, cowPos.y);
+      const targetZone = getNavigationZone(playerPos.x, playerPos.z, playerPos.y);
+      const differentFloors = (startZone !== targetZone && (startZone === 2 || targetZone === 2));
+      
+      if (dist > 1.8 || isBlocked || differentFloors) {
+        const waypoint = getNextNavigationWaypoint(cowPos, playerPos);
+        const navTarget = getNavigationTarget(cowPos, waypoint);
         const steerDir = getSteeringDir(cowPos, navTarget);
         cowPivot.rotation.y = Math.atan2(steerDir.x, steerDir.z) + Math.PI;
         cowPos.addScaledVector(steerDir, cowSpeed);
@@ -2560,7 +2635,8 @@ function init() {
       const dir = new THREE.Vector3().subVectors(cowSpawnPos, cowPos);
       if (dir.length() > 0.2) {
         dir.y = 0;
-        const navTarget = getNavigationTarget(cowPos, cowSpawnPos);
+        const waypoint = getNextNavigationWaypoint(cowPos, cowSpawnPos);
+        const navTarget = getNavigationTarget(cowPos, waypoint);
         const steerDir = getSteeringDir(cowPos, navTarget);
         cowPivot.rotation.y = Math.atan2(steerDir.x, steerDir.z) + Math.PI;
         cowPos.addScaledVector(steerDir, cowSpeed * 1.5);
@@ -2993,18 +3069,26 @@ function init() {
     const prevPos = playerPos.clone();
 
     if (isMoving) {
-      const navTarget = getNavigationTarget(playerPos, targetPos);
+      const waypoint = getNextNavigationWaypoint(playerPos, targetPos);
+      const navTarget = getNavigationTarget(playerPos, waypoint);
       const steerDir = getSteeringDir(playerPos, navTarget);
-      const finalDir = new THREE.Vector3().subVectors(targetPos, playerPos);
+      const finalDir = new THREE.Vector3().subVectors(waypoint, playerPos);
       if (finalDir.length() > moveSpeed) {
         playerPivot.rotation.y = Math.atan2(steerDir.x, steerDir.z) + Math.PI;
         playerPos.addScaledVector(steerDir, moveSpeed);
         walkWeight = Math.min(1, walkWeight + 0.2);
         currentSpeedMS = (moveSpeed * 60).toFixed(1);
       } else { 
-        isMoving = false; 
-        walkWeight = 0; 
-        userWantsToMove = false;
+        playerPos.copy(waypoint);
+        const distToFinal = playerPos.distanceTo(targetPos);
+        if (distToFinal > 0.15) {
+          walkWeight = Math.min(1, walkWeight + 0.2);
+          currentSpeedMS = (moveSpeed * 60).toFixed(1);
+        } else {
+          isMoving = false; 
+          walkWeight = 0; 
+          userWantsToMove = false;
+        }
       }
     } else { 
       walkWeight = Math.max(0, walkWeight - 0.2); 
@@ -3012,7 +3096,8 @@ function init() {
     
     if (inCombat && !isFeared) {
       if (isMoving) {
-        const navTarget = getNavigationTarget(playerPos, targetPos);
+        const waypoint = getNextNavigationWaypoint(playerPos, targetPos);
+        const navTarget = getNavigationTarget(playerPos, waypoint);
         const steerDir = getSteeringDir(playerPos, navTarget);
         playerPivot.rotation.y = Math.atan2(steerDir.x, steerDir.z) + Math.PI;
       } else {
