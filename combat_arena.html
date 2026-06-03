@@ -119,17 +119,30 @@ canvas { display:block; touch-action:none; }
   border-radius: 50%;
   cursor: pointer;
 }
-#compassRose {
+#compassContainer {
   position: absolute;
-  top: -6px;
-  left: 50%;
-  transform: translateX(-50%);
-  color: #ff0;
-  font-size: 10px;
-  font-family: monospace;
-  font-weight: bold;
-  text-shadow: 1px 1px 2px #000;
-  z-index: 101;
+  top: -5px;
+  left: -5px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #2b2214, #150f08);
+  border: 2px solid #5d4a36;
+  box-shadow: 0 0 6px rgba(0,0,0,0.8), inset 0 0 4px rgba(0,0,0,0.6);
+  z-index: 102;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.2s;
+}
+#compassContainer:hover {
+  border-color: #ffaa00;
+}
+#compassNeedle {
+  width: 28px;
+  height: 28px;
+  transform-origin: center;
   pointer-events: none;
 }
 #minimapLabel {
@@ -210,7 +223,20 @@ canvas { display:block; touch-action:none; }
 
 <!-- Minimap -->
 <div id="minimapContainer">
-  <div id="compassRose">N</div>
+  <div id="compassContainer" title="Reset Camera to North">
+    <svg id="compassNeedle" viewBox="0 0 24 24">
+      <!-- North Pointer (Red) -->
+      <path d="M12,2 L16,12 L12,9 L12,2" fill="#ff2222" />
+      <path d="M12,2 L8,12 L12,9 L12,2" fill="#dd1111" />
+      <!-- South Pointer (Silver) -->
+      <path d="M12,22 L16,12 L12,15 L12,22" fill="#cccccc" />
+      <path d="M12,22 L8,12 L12,15 L12,22" fill="#aaaaaa" />
+      <!-- Center pivot -->
+      <circle cx="12" cy="12" r="1.5" fill="#ffaa00" />
+      <!-- N text -->
+      <text x="12" y="7" font-size="5.5" font-family="monospace" font-weight="bold" fill="#ffffff" text-anchor="middle">N</text>
+    </svg>
+  </div>
   <div id="minimapBorder">
     <canvas id="minimapCanvas" width="160" height="160"></canvas>
   </div>
@@ -414,8 +440,8 @@ let hdDirLight = null;
 let hdHemiLight = null;
 
 // === NEW: Minimap ===
-const minimapCanvas = null; // set in init
-const minimapCtx = null;
+let minimapCanvas = null; // set in init
+let minimapCtx = null;
 const MINIMAP_RANGE = 40; // world units visible on minimap
 
 let tickCount = 0;
@@ -877,7 +903,15 @@ function init() {
         if (child.isMesh) {
           child.frustumCulled = false;
           child.userData.originalPositions = new Float32Array(child.geometry.attributes.position.array);
-          child.material = new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.DoubleSide, morphTargets:true });
+          if (lightingMode === 'hd') {
+            child.material = new THREE.MeshPhongMaterial({ vertexColors:true, side:THREE.DoubleSide, morphTargets:true, wireframe:isDebug });
+            child.castShadow = true;
+            child.receiveShadow = true;
+          } else {
+            child.material = new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.DoubleSide, morphTargets:true, wireframe:isDebug });
+            child.castShadow = false;
+            child.receiveShadow = false;
+          }
         }
       });
       const group = new THREE.Group();
@@ -1247,7 +1281,11 @@ function init() {
     e.target.innerText = 'Wireframe: '+(isDebug?'ON':'OFF');
     e.target.classList.toggle('active', isDebug);
     [...morphMeshes,...cowMeshes].forEach(m => {
-      m.material = new THREE.MeshBasicMaterial({ vertexColors:true, wireframe:isDebug, side:THREE.DoubleSide, morphTargets:true });
+      if (lightingMode === 'hd') {
+        m.material = new THREE.MeshPhongMaterial({ vertexColors:true, wireframe:isDebug, side:THREE.DoubleSide, morphTargets:true });
+      } else {
+        m.material = new THREE.MeshBasicMaterial({ vertexColors:true, wireframe:isDebug, side:THREE.DoubleSide, morphTargets:true });
+      }
     });
   };
 
@@ -1268,6 +1306,12 @@ function init() {
       ground.castShadow = false;
       ground.receiveShadow = true;
       ground.material = new THREE.MeshPhongMaterial({ color: 0x4a7a26 });
+      // Upgrade player and cow meshes
+      [...morphMeshes,...cowMeshes].forEach(m => {
+        m.material = new THREE.MeshPhongMaterial({ vertexColors:true, wireframe:isDebug, side:THREE.DoubleSide, morphTargets:true });
+        m.castShadow = true;
+        m.receiveShadow = true;
+      });
       // Upgrade env objects to Phong
       treeObjects.forEach(t => {
         t.group.traverse(c => {
@@ -1299,6 +1343,8 @@ function init() {
       if (wallSegment) {
         const wc = wallSegment.material.color.getHex();
         wallSegment.material = new THREE.MeshPhongMaterial({ color: wc });
+        wallSegment.castShadow = true;
+        wallSegment.receiveShadow = true;
       }
     } else {
       lightingMode = 'sd';
@@ -1314,6 +1360,12 @@ function init() {
       ground.castShadow = false;
       ground.receiveShadow = false;
       ground.material = new THREE.MeshLambertMaterial({ color: 0x4a7a26 });
+      // Downgrade player and cow meshes
+      [...morphMeshes,...cowMeshes].forEach(m => {
+        m.material = new THREE.MeshBasicMaterial({ vertexColors:true, wireframe:isDebug, side:THREE.DoubleSide, morphTargets:true });
+        m.castShadow = false;
+        m.receiveShadow = false;
+      });
       // Downgrade env objects to Lambert
       treeObjects.forEach(t => {
         t.group.traverse(c => {
@@ -1345,6 +1397,8 @@ function init() {
       if (wallSegment) {
         const wc = wallSegment.material.color.getHex();
         wallSegment.material = new THREE.MeshLambertMaterial({ color: wc });
+        wallSegment.castShadow = false;
+        wallSegment.receiveShadow = false;
       }
     }
   };
@@ -1354,9 +1408,24 @@ function init() {
     const rect = mmCanvas.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
-    // Convert minimap pixel to world coordinates (minimap is player-centered)
-    const worldX = playerPos.x + ((mx - MM_SIZE/2) / MM_SIZE) * MM_RANGE * 2;
-    const worldZ = playerPos.z + ((my - MM_SIZE/2) / MM_SIZE) * MM_RANGE * 2;
+    
+    // Ignore clicks outside the circular minimap border
+    const distFromCenter = Math.sqrt(Math.pow(mx - MM_SIZE/2, 2) + Math.pow(my - MM_SIZE/2, 2));
+    if (distFromCenter > MM_SIZE/2) return;
+    
+    const scale = MM_SIZE / (MM_RANGE * 2);
+    const rightDist = (mx - MM_SIZE/2) / scale;
+    const forwardDist = (MM_SIZE/2 - my) / scale;
+    
+    const cosA = Math.cos(camAngle);
+    const sinA = Math.sin(camAngle);
+    
+    const dx = cosA * rightDist - sinA * forwardDist;
+    const dz = -sinA * rightDist - cosA * forwardDist;
+    
+    const worldX = playerPos.x + dx;
+    const worldZ = playerPos.z + dz;
+    
     targetPos.set(worldX, 0, worldZ);
     isMoving = true;
     userWantsToMove = true;
@@ -1367,6 +1436,164 @@ function init() {
     isTargetingFish = false;
     isPunchingWall = false;
   });
+
+  // === COMPASS CLICK TO RESET ===
+  const compassEl = document.getElementById('compassContainer');
+  if (compassEl) {
+    compassEl.onclick = () => {
+      camAngle = Math.PI * 0.75;
+    };
+  }
+
+  function drawMinimap() {
+    if (!minimapCanvas || !minimapCtx) return;
+    
+    // Clear canvas with OSRS dark ground background
+    minimapCtx.fillStyle = '#0b1205';
+    minimapCtx.fillRect(0, 0, MM_SIZE, MM_SIZE);
+    
+    // 1. Draw tile grid representing ground (rotated around playerPos)
+    minimapCtx.strokeStyle = 'rgba(100, 140, 80, 0.12)';
+    minimapCtx.lineWidth = 1;
+    const gridSpacing = 2; // draw grid lines every 2 world units
+    const startX = Math.floor((playerPos.x - MM_RANGE) / gridSpacing) * gridSpacing;
+    const endX = Math.ceil((playerPos.x + MM_RANGE) / gridSpacing) * gridSpacing;
+    const startZ = Math.floor((playerPos.z - MM_RANGE) / gridSpacing) * gridSpacing;
+    const endZ = Math.ceil((playerPos.z + MM_RANGE) / gridSpacing) * gridSpacing;
+    
+    const cosA = Math.cos(camAngle);
+    const sinA = Math.sin(camAngle);
+    const scale = MM_SIZE / (MM_RANGE * 2);
+    
+    function project(wx, wz) {
+      const dx = wx - playerPos.x;
+      const dz = wz - playerPos.z;
+      const forwardDist = -(dx * sinA + dz * cosA);
+      const rightDist = dx * cosA - dz * sinA;
+      return {
+        x: MM_SIZE / 2 + rightDist * scale,
+        y: MM_SIZE / 2 - forwardDist * scale
+      };
+    }
+    
+    // Draw vertical/horizontal grid lines
+    for (let x = startX; x <= endX; x += gridSpacing) {
+      const p1 = project(x, playerPos.z - MM_RANGE);
+      const p2 = project(x, playerPos.z + MM_RANGE);
+      minimapCtx.beginPath();
+      minimapCtx.moveTo(p1.x, p1.y);
+      minimapCtx.lineTo(p2.x, p2.y);
+      minimapCtx.stroke();
+    }
+    for (let z = startZ; z <= endZ; z += gridSpacing) {
+      const p1 = project(playerPos.x - MM_RANGE, z);
+      const p2 = project(playerPos.x + MM_RANGE, z);
+      minimapCtx.beginPath();
+      minimapCtx.moveTo(p1.x, p1.y);
+      minimapCtx.lineTo(p2.x, p2.y);
+      minimapCtx.stroke();
+    }
+    
+    // Helper to draw projected line segment
+    function drawSegment(x1, z1, x2, z2, color, width) {
+      const p1 = project(x1, z1);
+      const p2 = project(x2, z2);
+      minimapCtx.beginPath();
+      minimapCtx.moveTo(p1.x, p1.y);
+      minimapCtx.lineTo(p2.x, p2.y);
+      minimapCtx.strokeStyle = color;
+      minimapCtx.lineWidth = width;
+      minimapCtx.stroke();
+    }
+    
+    // 2. Draw wall and fence
+    // Wall: x = -8 to -4 at z = 5
+    if (wallHP > 0) {
+      drawSegment(-8, 5, -4, 5, '#777777', 4); // Solid grey wall
+    } else {
+      drawSegment(-8, 5, -4, 5, '#444444', 2.5); // Rubble
+    }
+    // Fence: x = -4 to 4 at z = 5
+    drawSegment(-4, 5, 4, 5, '#5d4a36', 2.5); // Brown fence line
+    
+    // 3. Draw trees (green dots)
+    treeObjects.forEach(t => {
+      if (!t.isCutDown) {
+        const p = project(t.position.x, t.position.z);
+        minimapCtx.fillStyle = '#1e7b1e';
+        minimapCtx.beginPath();
+        minimapCtx.arc(p.x, p.y, 4, 0, 2 * Math.PI);
+        minimapCtx.fill();
+        minimapCtx.strokeStyle = '#000000';
+        minimapCtx.lineWidth = 1;
+        minimapCtx.stroke();
+      }
+    });
+    
+    // 4. Draw rocks (grey/accent dots)
+    rockObjects.forEach(r => {
+      if (!r.isDepleted) {
+        const p = project(r.position.x, r.position.z);
+        minimapCtx.fillStyle = '#808080';
+        minimapCtx.beginPath();
+        minimapCtx.arc(p.x, p.y, 3.5, 0, 2 * Math.PI);
+        minimapCtx.fill();
+        minimapCtx.strokeStyle = '#000000';
+        minimapCtx.lineWidth = 1;
+        minimapCtx.stroke();
+      }
+    });
+    
+    // 5. Draw fishing spots (cyan dots)
+    fishingSpotObjects.forEach(s => {
+      if (!s.isDepleted) {
+        const p = project(s.position.x, s.position.z);
+        minimapCtx.fillStyle = '#00e5ff';
+        minimapCtx.beginPath();
+        minimapCtx.arc(p.x, p.y, 3, 0, 2 * Math.PI);
+        minimapCtx.fill();
+        minimapCtx.strokeStyle = '#0055ff';
+        minimapCtx.lineWidth = 1;
+        minimapCtx.stroke();
+      }
+    });
+    
+    // 6. Draw Cow (yellow dot)
+    const cowP = project(cowPos.x, cowPos.z);
+    minimapCtx.fillStyle = '#ffff00';
+    minimapCtx.beginPath();
+    minimapCtx.arc(cowP.x, cowP.y, 4, 0, 2 * Math.PI);
+    minimapCtx.fill();
+    minimapCtx.strokeStyle = '#000000';
+    minimapCtx.lineWidth = 1;
+    minimapCtx.stroke();
+    
+    // 7. Draw Player (white dot with direction arrow)
+    const center = MM_SIZE / 2;
+    minimapCtx.fillStyle = '#ffffff';
+    minimapCtx.beginPath();
+    minimapCtx.arc(center, center, 4, 0, 2 * Math.PI);
+    minimapCtx.fill();
+    minimapCtx.strokeStyle = '#000000';
+    minimapCtx.lineWidth = 1;
+    minimapCtx.stroke();
+    
+    // Player facing needle
+    const forwardPt = new THREE.Vector3(0, 0, -1.5).applyMatrix4(playerPivot.matrixWorld);
+    const forwardMinimap = project(forwardPt.x, forwardPt.z);
+    minimapCtx.beginPath();
+    minimapCtx.moveTo(center, center);
+    minimapCtx.lineTo(forwardMinimap.x, forwardMinimap.y);
+    minimapCtx.strokeStyle = '#ffffff';
+    minimapCtx.lineWidth = 2.5;
+    minimapCtx.stroke();
+    
+    // 8. Rotate the Compass Rose UI element
+    const needleEl = document.getElementById('compassNeedle');
+    if (needleEl) {
+      needleEl.style.transform = `rotate(${camAngle}rad)`;
+    }
+  }
 
   // Tab Switching Logic
   const btnTabVisuals = document.getElementById('btnTabVisuals');
@@ -3114,6 +3341,7 @@ function init() {
     const hpStr = inCombat ? `\nHP: ${playerHP}/${PLAYER_MAX_HP}` : '';
     hudEl.innerText = `Race: ${currentRace}\nTile: (${Math.round(playerPos.x)}, ${Math.round(playerPos.z)})\nSpeed: ${currentSpeedMS} m/s\nCombat: ${inCombat?'FIGHTING':'Idle'}\nSafespot: ${isCowStuck?'ACTIVE':'Inactive'}\nTick: ${tickCount} (${TICK_MS}ms)${hpStr}${fearStr}`;
 
+    drawMinimap();
     renderer.render(scene, camera);
   }
   animate();
