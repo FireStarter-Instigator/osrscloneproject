@@ -13,3 +13,6 @@ ai_handovers/
 # System files
 .DS_Store
 Thumbs.db
+
+# Scratch / Temporary local files
+scratch/
